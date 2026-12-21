@@ -1,0 +1,43 @@
+-- Puente para las pruebas de clic (lo lanza tests/ui_fase_test.py en una instancia PROPIA de REAPER, -newinst).
+-- Espera a que REAPER termine de arrancar, arma la demo (tests/ui_demo.lua) y queda en un bucle que:
+--   - escribe tests/out/live.txt con el estado de transporte y de las bandas (como ui_dump.lua),
+--   - lee tests/out/cmd.txt ("play" / "stop") y lo ejecuta.
+-- Nunca cierra REAPER (la prueba mata solo su propio proceso).
+local ROOT = debug.getinfo(1, "S").source:match("^@(.*)/[^/]*$")
+local OUT = ROOT .. "/out"
+local t0 = reaper.time_precise()
+local last = 0
+
+local function dump()
+  local tr = reaper.GetTrack(0, 0)
+  local t = {"play " .. reaper.GetPlayState()}
+  if tr and reaper.TrackFX_GetCount(tr) > 0 then
+    for b = 1, 16 do
+      local o = 6 + (b - 1) * 12
+      if reaper.TrackFX_GetParam(tr, 0, o) > 0 then
+        local v = {}
+        for p = 0, 6 do local _, s = reaper.TrackFX_GetFormattedParamValue(tr, 0, o + p); v[#v + 1] = s end
+        t[#t + 1] = "B" .. b .. ": " .. table.concat(v, " | ")
+      end
+    end
+  end
+  local f = io.open(OUT .. "/live.tmp", "w"); f:write(table.concat(t, "\n"), "\ndone\n"); f:close()
+  os.rename(OUT .. "/live.tmp", OUT .. "/live.txt")
+end
+
+local function loop()
+  local now = reaper.time_precise()
+  if now - t0 < 3 then reaper.defer(loop) return end
+  if not started then started = true; dofile(ROOT .. "/ui_demo.lua") end
+  if now - last > 0.25 then
+    last = now
+    local c = io.open(OUT .. "/cmd.txt", "r")
+    if c then
+      local cmd = c:read("*l") or ""; c:close(); os.remove(OUT .. "/cmd.txt")
+      if cmd == "play" then reaper.OnPlayButton() elseif cmd == "stop" then reaper.OnStopButton() end
+    end
+    dump()
+  end
+  reaper.defer(loop)
+end
+loop()

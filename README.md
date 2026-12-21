@@ -116,6 +116,12 @@ Para guardar los tuyos usa el botón **+** de la ventana del FX (presets normale
     como ReaScript EEL y lo compara con la fase y el retardo medidos en los renders (±1°, ±5 %).
     `NUBE_FX="Nube EQ Dev"` prueba una rama enlazada en `Effects/Nube EQ Dev/` en vez del FX instalado.
   - `tests/ui_demo.lua` / `tests/ui_close.lua`: abren y cierran una pestaña de demo con el plugin y audio.
+  - `tests/ui_fase_test.py` (+ `ui_bridge.lua`, `winat.swift`): pruebas de clic de las vistas Volumen / Fase / Retardo
+    y del medidor de picos, en una instancia propia de REAPER con un kick en loop (`NUBE_DEMO=kick`). Antes de cada
+    clic comprueba que la ventana bajo el mouse sea de esa instancia. Verifica con capturas y el estado de las bandas:
+    curva naranja solo en Fase/Retardo, botón encendido, lectura bajo el cursor, arrastrar un punto en vista Fase,
+    doble clic en un botón no agrega banda, "Pierdes headroom" con el HPF en 30 Hz, clic reinicia los picos,
+    play vuelve a medir ("Ganas headroom" con el HPF en 60 Hz, que ya quita la fundamental del kick).
   - `tests/perf.lua`: mide la CPU en el peor caso.
   - `tests/ui.py` + `tests/ui_dump.lua` + `tests/scroll.swift`: para probar la interfaz con el mouse
     (`cliclick`; la rueda con `swift tests/scroll.swift N`). `ui_dump.lua` lee el estado real de las bandas.
