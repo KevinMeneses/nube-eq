@@ -6,7 +6,7 @@ A free parametric equalizer for [REAPER](https://www.reaper.fm), written as a JS
 
 ![Nube EQ](docs/captura.png)
 
-16 bands, 7 filter types, 6–48 dB/oct slopes, per-band channel (stereo / mid / side / L / R), dynamic bands with external sidechain, solo, delta listen, auto gain, live analyzer with explained frequency zones, and presets. Minimum phase, zero latency, ~0.3 % CPU in the worst case.
+16 bands, 7 filter types, 6–48 dB/oct slopes, per-band channel (stereo / mid / side / L / R), dynamic bands with external sidechain, solo, delta listen, auto gain, live analyzer with explained frequency zones, phase and group-delay views, a peak/headroom meter (input vs after the EQ), and presets. Minimum phase, zero latency, ~0.3 % CPU in the worst case.
 
 **Install** — with [ReaPack](https://reapack.com): *Extensions → ReaPack → Import repositories*, paste
 `https://github.com/KevinMeneses/nube-plugins/raw/main/index.xml`, then install **Nube EQ**. Or copy `nube_eq.jsfx`
@@ -38,6 +38,13 @@ Ecualizador paramétrico para REAPER (JSFX, macOS/Windows/Linux), pensado para m
 - **Analizador** de salida (y entrada), con inclinación de 4.5 dB/oct.
 - **Zonas explicadas** debajo de la gráfica (sub, graves, cuerpo/caja, medios, presencia, eses, aire):
   pasa el mouse por encima y abajo aparece qué hay ahí y qué se suele hacer.
+- **Vistas Fase y Retardo** (botones arriba de la gráfica): encima de la curva de volumen se dibuja cuánto gira la fase
+  (grados) o cuántos ms llega tarde cada frecuencia, con lectura bajo el cursor. Muestra lo que un corte le hace al
+  golpe del kick: un HPF en 30 Hz a 48 dB/oct atrasa la zona de 30–40 Hz unos 20–50 ms y gira la fase hasta más
+  arriba de 200 Hz; una campana o un shelf apenas la mueven.
+- **Picos (headroom)**: pico de entrada contra pico con la EQ (sin Salida ni Auto gain) y la diferencia. Si la EQ
+  sube el pico sin que subieras nada (típico de un corte de graves en un kick), dice "Pierdes headroom". Se reinicia
+  al cambiar la EQ, al dar play o con un clic.
 - **Presets**, entre ellos la cadena de voz de *Nube baja* sumada en una sola EQ.
 - Fase mínima, sin latencia. CPU: el peor caso (16 bandas dinámicas en M/S) usa ~0.3 % de un núcleo.
 
@@ -62,6 +69,8 @@ abierta sigue con el código anterior.
 | Borrar | **Alt+clic** sobre el punto, botón *Eliminar*, o tecla **delete** (la de borrar del Mac; la "Supr" de teclado extendido la usa REAPER) |
 | Menú de la banda | Clic derecho sobre el punto o su número: tipo, canal, pendiente, dinámica, solo, duplicar |
 | Solo | Botón *Solo* o tecla **S** |
+| Ver fase / retardo | Botones *Volumen*, *Fase*, *Retardo* arriba de la gráfica; pasa el mouse para leer el valor en esa frecuencia |
+| Reiniciar los picos | Clic en el cuadro *Picos (headroom)* |
 | Perillas | Arrastra arriba/abajo o usa la rueda; **Shift** = fino; doble clic = valor por defecto |
 
 En el pie de la ventana siempre hay una ayuda de lo que tienes bajo el mouse.
@@ -100,10 +109,19 @@ Para guardar los tuyos usa el botón **+** de la ventana del FX (presets normale
 - `src/nube_eq.template.jsfx`: el código (DSP + interfaz). **Editar aquí.**
 - `tools/build.py`: genera `nube_eq.jsfx` (declara los 198 sliders y el acceso por índice).
 - `tests/`: pruebas que corren dentro de REAPER.
-  - `tests/run.sh`: arma el plugin, renderiza 30 casos en una pestaña temporal y compara contra la teoría
-    (filtros RBJ/Butterworth de scipy, ±0.2 dB): tipos, pendientes, M/S/L/R, 16 bandas, bypass, salida, auto gain,
-    Δ, dinámica, sidechain y presets.
+  - `tests/run.sh`: arma el plugin, renderiza los casos en una instancia **propia** de REAPER (`tests/reaper_propio.sh`,
+    `-newinst`: no toca un REAPER abierto) y compara contra la teoría (filtros RBJ/Butterworth de scipy, ±0.2 dB):
+    tipos, pendientes, M/S/L/R, 16 bandas, bypass, salida, auto gain, Δ, dinámica, sidechain y presets.
+    Además corre `phase_gd` (el código de la vista Fase/Retardo, extraído de la plantilla por `tests/make_phase_eval.py`)
+    como ReaScript EEL y lo compara con la fase y el retardo medidos en los renders (±1°, ±5 %).
+    `NUBE_FX="Nube EQ Dev"` prueba una rama enlazada en `Effects/Nube EQ Dev/` en vez del FX instalado.
   - `tests/ui_demo.lua` / `tests/ui_close.lua`: abren y cierran una pestaña de demo con el plugin y audio.
+  - `tests/ui_fase_test.py` (+ `ui_bridge.lua`, `winat.swift`): pruebas de clic de las vistas Volumen / Fase / Retardo
+    y del medidor de picos, en una instancia propia de REAPER con un kick en loop (`NUBE_DEMO=kick`). Antes de cada
+    clic comprueba que la ventana bajo el mouse sea de esa instancia. Verifica con capturas y el estado de las bandas:
+    curva naranja solo en Fase/Retardo, botón encendido, lectura bajo el cursor, arrastrar un punto en vista Fase,
+    doble clic en un botón no agrega banda, "Pierdes headroom" con el HPF en 30 Hz, clic reinicia los picos,
+    play vuelve a medir ("Ganas headroom" con el HPF en 60 Hz, que ya quita la fundamental del kick).
   - `tests/perf.lua`: mide la CPU en el peor caso.
   - `tests/ui.py` + `tests/ui_dump.lua` + `tests/scroll.swift`: para probar la interfaz con el mouse
     (`cliclick`; la rueda con `swift tests/scroll.swift N`). `ui_dump.lua` lee el estado real de las bandas.
@@ -118,6 +136,10 @@ Para guardar los tuyos usa el botón **+** de la ventana del FX (presets normale
   de pico con ataque/release, y ganancia = rango · mín(1, exceso·0.75/|rango|) (≈ 4:1).
 - Auto gain: −10·log10 de la potencia media de la curva en 48 puntos log entre 40 Hz y 16 kHz, pesada como el espectro
   de una mezcla (cae arriba de 2 kHz y abajo de 60 Hz), limitado a ±12 dB. No bombea. No se aplica en "Escuchar cambios".
+- Fase y retardo: con la bilineal (SVF trapezoidal) la respuesta es exactamente la del prototipo analógico en
+  Ω = tan(πf/fs)/g, así que la fase de cada etapa es arg(numerador) − arg(denominador) y el retardo de grupo es
+  −dφ/dΩ · dΩ/dω, con dΩ/dω = (1 + T²)/(2g): todo analítico, en la interfaz, sin tocar el audio. La fase se dibuja
+  envuelta en ±180° (como Pro-Q o Equilibrium); el retardo, con escala automática 0.5–1000 ms.
 - Trampas de EEL2 que ya mordieron: los nombres de variables **no distinguen mayúsculas** (`B` = `b`),
   no usar notación científica (`1e-9`), y la interfaz corre en otro hilo que el audio (por eso las funciones de
   coeficientes de la interfaz son copias `_ui` y las variables del audio llevan prefijo `a_`).

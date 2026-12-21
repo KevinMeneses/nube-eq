@@ -2,7 +2,7 @@ desc:Nube EQ - ecualizador parametrico (16 bandas, M/SC, dinamico)
 //tags: equalizer eq parametric dynamic mid-side analyzer
 //author: Kev Meneses + Claude (Claude Code)
 //license: GPL-3.0-or-later
-//version: 1.1.0
+//version: 1.2.0
 //
 // ARCHIVO GENERADO por tools/build.py a partir de src/nube_eq.template.jsfx.
 // No editar el .jsfx directamente: editar la plantilla y correr `python3 tools/build.py`.
@@ -238,6 +238,10 @@ totMain  = 150000;  // curva total por columna
 totSide  = 154000;
 colT     = 158000;  // tan(pi f / fs) por columna
 colF     = 162000;  // frecuencia por columna
+phMain   = 166000;  // fase total por columna (rad)
+phSide   = 170000;
+gdMain   = 174000;  // retardo de grupo total por columna (muestras)
+gdSide   = 178000;
 
 // ---------------------------------------------------------------- utilidades
 function clamp(x, a, b) ( x < a ? a : x > b ? b : x );
@@ -451,6 +455,7 @@ function sync_all() local(b, bp, i, ost, oty, osl, och, newst)
     b += 1;
   );
   calc_autogain();
+  hr_rq = 1;   // picos: medir de nuevo con la EQ nueva
   solo_b >= 0 ? ( par(solo_b, 0) != 1 ? solo_b = -1; );
   og_target = db2a(slider1 + (slider2 && !slider5 ? autocomp : 0));
 );
@@ -701,6 +706,9 @@ slider6 > 0 ? (
 
 @block
 sm = 1 - exp(-16 / (0.025 * srate));
+// picos para el medidor de headroom: se reinician al cambiar la EQ, al dar play o con clic en el medidor
+(hr_rq || ((play_state & 1) && !(hr_ps & 1))) ? ( hr_in = 0; hr_eq = 0; hr_rq = 0; );
+hr_ps = play_state;
 
 @sample
 inL = spl0; inR = spl1;
@@ -736,6 +744,9 @@ loop(nact,
   );
   a_i += 1;
 );
+// pico de entrada y pico con la EQ (antes de Salida, Auto gain, solo y escuchar cambios)
+a_x = max(abs(inL), abs(inR)); a_x > hr_in ? hr_in = a_x;
+a_x = max(abs(oL), abs(oR));   a_x > hr_eq ? hr_eq = a_x;
 
 solo_b >= 0 ? (
   solo_ch == 0 ? (
@@ -832,9 +843,49 @@ function x2f(x) ( 20 * 1000 ^ ((x - gx) / gw) );
 function d2y(d) ( gy + gh * 0.5 - d / DRNG * (gh * 0.5 - 8 * SC) );
 function d2yc(d) ( clamp(d2y(d), gy, gy + gh - 1) );
 function y2d(y) ( (gy + gh * 0.5 - y) / (gh * 0.5 - 8 * SC) * DRNG );
+function p2y(r) ( gy + gh * 0.5 - r / $pi * (gh * 0.5 - 8 * SC) );   // fase en rad (-pi..pi)
+function t2y(ms) ( clamp(gy + gh - 8 * SC - (ms - dly_lo) / (dly_hi - dly_lo) * (gh - 16 * SC), gy, gy + gh - 1) );
 
 function fmt_f(d, f) ( f < 1000 ? sprintf(d, "%d Hz", floor(f + 0.5)) : sprintf(d, f < 10000 ? "%.2f kHz" : "%.1f kHz", f / 1000); );
 function fmt_db(d, g) ( sprintf(d, "%s%.1f dB", g > 0.05 ? "+" : "", g); );
+
+//@@PHASE_BEGIN
+// Fase (rad, en ph_r) y retardo de grupo (muestras, en gd_r) de una cadena de etapas en T = tan(pi f / fs).
+// Mismo modelo que mag2: H(jO) del prototipo analogico; con la bilineal (SVF trapezoidal) es exacto.
+// Retardo = -d(fase)/dw, con dO/dw = (1 + T^2) / (2 g) y w en rad/muestra.
+function phase_gd(p, tn) local(j, q, g, O, dO, nr, ni, dnr, dni, dr, di, ddr, ddi, k2)
+(
+  ph_r = 0; gd_r = 0; j = 0;
+  loop(p[32],
+    q = p + j * 8; g = q[1]; O = tn / g; dO = (1 + tn * tn) / (2 * g);
+    q[0] == 1 ? (
+      nr = q[3] + q[5]; ni = q[3] * O; dnr = 0; dni = q[3];
+      dr = 1; di = O; ddr = 0; ddi = 1;
+    ) : (
+      dr = 1 - O * O; di = q[2] * O; ddr = -2 * O; ddi = q[2];
+      k2 = q[3] * q[2] + q[4];
+      nr = q[3] * dr + q[5]; ni = k2 * O; dnr = q[3] * ddr; dni = k2;
+    );
+    ph_r += atan2(ni, nr) - atan2(di, dr);
+    gd_r -= ((nr * dni - ni * dnr) / (nr * nr + ni * ni + 0.000000000000000000000000000001)
+           - (dr * ddi - di * ddr) / (dr * dr + di * di + 0.000000000000000000000000000001)) * dO;
+    j += 1;
+  );
+);
+function wrap_pi(a) ( a - 2 * $pi * floor((a + $pi) / (2 * $pi)); );
+//@@PHASE_END
+
+// fase y retardo totales en tn (bandas encendidas: side = 0 curva principal, 1 curva de Lados)
+function total_pd(tn, side) local(j, bp, ph, gd)
+(
+  ph = 0; gd = 0; j = 0;
+  loop(nact,
+    bp = bandmem + listmem[j] * BSZ;
+    (side ? (bp[6] == 0 || bp[6] == 2) : bp[6] != 2) ? ( phase_gd(bp + 66, tn); ph += ph_r; gd += gd_r; );
+    j += 1;
+  );
+  ph_r = ph; gd_r = gd;
+);
 
 function type_name(t) (
   t == 0 ? "Campana" : t == 1 ? "Shelf grave" : t == 2 ? "Shelf agudo" : t == 3 ? "Corte grave (HPF)" :
@@ -955,6 +1006,10 @@ function hint_for(id) local(z)
   id == 33 ? strcpy(#hint, "Escuchar cambios: suena SOLO lo que la EQ quita o agrega. Si ahi se oye la voz, te estas pasando.") :
   id == 34 ? strcpy(#hint, "Auto gain: compensa el volumen para comparar justo (lo mas fuerte siempre parece mejor). Usa On/Off del plugin para comparar.") :
   id == 35 ? strcpy(#hint, "Agregar banda nueva (o doble clic en la grafica donde la quieras).") :
+  id == 36 ? strcpy(#hint, "Picos desde el ultimo cambio o desde el play (sin Salida ni Auto gain). Si la EQ sube el pico sin que subieras nada, un filtro giro la fase. Clic = reiniciar.") :
+  id == 37 ? strcpy(#hint, "Vista Volumen: cuanto sube o baja cada frecuencia (la grafica de siempre).") :
+  id == 38 ? strcpy(#hint, "Vista Fase (naranja, escala a la derecha): cuanto se corre cada frecuencia. Un corte la gira mucho mas, y mas lejos, que una campana o un shelf.") :
+  id == 39 ? strcpy(#hint, "Vista Retardo: cuantos ms llega tarde cada frecuencia. Un corte de graves atrasa los graves: el golpe del kick se ablanda y el pico puede subir.") :
   (id >= 40 && id < 56) ? strcpy(#hint, "Banda: clic = seleccionar, doble clic = encender/apagar, clic derecho = menu.") :
   (id >= 60 && id < 70) ? (
     z = id - 60;
@@ -1100,7 +1155,9 @@ lb && !last_lb ? (
       #m = ""; i = 0; loop(4, i ? strcat(#m, "|"); slider4 == i ? strcat(#m, "!"); strcat(#m, i == 0 ? "+/- 6 dB" : i == 1 ? "+/- 12 dB" : i == 2 ? "+/- 24 dB" : "+/- 30 dB"); i += 1; );
       _r = gfx_showmenu(#m); _r > 0 ? ( slider4 = _r - 1; slider_automate(slider4); );
   ) : hover_id == 33 ? ( slider5 = !slider5; slider_automate(slider5); )
-    : hover_id == 34 ? ( slider2 = !slider2; slider_automate(slider2); sync_all(); );
+    : hover_id == 34 ? ( slider2 = !slider2; slider_automate(slider2); sync_all(); )
+    : hover_id == 36 ? ( hr_rq = 1; )
+    : (hover_id >= 37 && hover_id <= 39) ? ( vista = hover_id - 37; );
 );
 
 lb && drag == 1 ? (
@@ -1303,6 +1360,7 @@ slider3 ? (
 _c = 0; loop(NCOL + 1, totMain[_c] = 1; totSide[_c] = 1; _c += 1; );
 _anyside = 0;
 _y0 = d2y(0);
+_dk = vista ? 0.4 : 1;   // en las vistas Fase / Retardo el volumen queda de fondo
 _b = 0;
 loop(NB,
   _bp = bandmem + _b * BSZ;
@@ -1316,8 +1374,8 @@ loop(NB,
       _on ? ( _bp[6] != 2 ? totMain[_c] *= _m; (_bp[6] == 0 || _bp[6] == 2) ? totSide[_c] *= _m; );
       _y = d2yc(10 * log10(_m + 0.00000000000000000001));
       _x = gx + _c * CS;
-      _issel ? ( band_rgb(_b, _on ? 0.16 : 0.06); gfx_line(_x, _y0, _x, _y); );
-      band_rgb(_b, _on ? (_issel ? 0.95 : 0.55) : 0.22);
+      _issel ? ( band_rgb(_b, (_on ? 0.16 : 0.06) * _dk); gfx_line(_x, _y0, _x, _y); );
+      band_rgb(_b, (_on ? (_issel ? 0.95 : 0.55) : 0.22) * _dk);
       _px >= 0 ? gfx_line(_px, _py, _x, _y, 1);
       _px = _x; _py = _y;
       _c += 1;
@@ -1343,14 +1401,107 @@ while (_pass >= 0) (
     _m = _pass ? totSide[_c] : totMain[_c];
     _y = d2yc(10 * log10(_m + 0.00000000000000000001));
     _x = gx + _c * CS;
-    _pass ? gfx_set(0.85, 0.65, 1.0, 0.75) : gfx_set(0.97, 0.98, 1.0, 1);
+    _pass ? gfx_set(0.85, 0.65, 1.0, 0.75 * _dk) : gfx_set(0.97, 0.98, 1.0, _dk);
     _px >= 0 ? ( gfx_line(_px, _py, _x, _y, 1); !_pass ? gfx_line(_px, _py - 1, _x, _y - 1, 1); );
     _px = _x; _py = _y; _c += 1;
   );
   _pass ? ( fnt(2); gfx_set(0.85, 0.65, 1.0, 0.9); text_l("curva de Lados (Side)", gx + 8 * SC, gy + 4 * SC, 16 * SC); );
   _pass -= 1;
 );
+
+// ---- vistas Fase / Retardo (encima del volumen; solo dibujo, no toca el audio)
+vista ? (
+  _c = 0;
+  loop(NCOL + 1,
+    total_pd(colT[_c], 0); phMain[_c] = ph_r; gdMain[_c] = gd_r;
+    _anyside ? ( total_pd(colT[_c], 1); phSide[_c] = ph_r; gdSide[_c] = gd_r; );
+    _c += 1;
+  );
+  vista == 2 ? (
+    // escala del retardo: 0.5, 1, 2, 5, 10, 20, 50... ms; solo se achica si sobra mucho (que no salte al arrastrar)
+    _gmx = 0; _gmn = 0; _c = 0;
+    loop(NCOL + 1,
+      _v = gdMain[_c] / srate * 1000; _gmx = max(_gmx, _v); _gmn = min(_gmn, _v);
+      _anyside ? ( _v = gdSide[_c] / srate * 1000; _gmx = max(_gmx, _v); _gmn = min(_gmn, _v); );
+      _c += 1;
+    );
+    _need = max(_gmx, -_gmn * 2) * 1.1;
+    _st = 0.5;
+    while (_st < _need && _st < 1000) ( _m10 = 10 ^ floor(log10(_st) + 0.000001); _r = _st / _m10; _st = (_r < 1.5 ? 2 : _r < 3 ? 5 : 10) * _m10; );
+    (_st > dly_hi || _need < dly_hi * 0.35) ? dly_hi = _st;
+    dly_lo = _gmn < -dly_hi * 0.25 ? -dly_hi * 0.5 : -dly_hi * 0.25;
+  );
+  // escala a la derecha
+  fnt(2);
+  vista == 1 ? (
+    _d = -180;
+    loop(5,
+      _y = p2y(_d * $pi / 180);
+      gfx_set(1.0, 0.62, 0.25, _d == 0 ? 0 : 0.07); gfx_line(gx, _y, gx + gw - 1, _y);
+      gfx_set(1.0, 0.62, 0.25, 0.85);
+      sprintf(#s, _d > 0 ? "+%d" : "%d", _d);
+      gfx_x = gx + gw - 60 * SC; gfx_y = _y - 7 * SC; gfx_drawstr(#s, 2 | 4, gx + gw - 6 * SC, _y + 7 * SC);
+      _d += 90;
+    );
+  ) : (
+    _k = 0;
+    loop(3,
+      _v = dly_hi * _k * 0.5; _y = t2y(_v);
+      gfx_set(1.0, 0.62, 0.25, _k == 0 ? 0.16 : 0.07); gfx_line(gx, _y, gx + gw - 1, _y);
+      gfx_set(1.0, 0.62, 0.25, 0.85);
+      sprintf(#s, _v < 10 && _v != floor(_v) ? "%.1f ms" : "%d ms", _v);
+      gfx_x = gx + gw - 80 * SC; gfx_y = _y - 7 * SC; gfx_drawstr(#s, 2 | 4, gx + gw - 6 * SC, _y + 7 * SC);
+      _k += 1;
+    );
+  );
+  // banda seleccionada (fina, en su color), si hay mas de una
+  sel >= 0 && par(sel, 0) == 1 && nact > 1 ? (
+    _bp = bandmem + sel * BSZ;
+    _px = -1; _c = 0;
+    loop(NCOL + 1,
+      phase_gd(_bp + 66, colT[_c]);
+      _v = vista == 1 ? wrap_pi(ph_r) : gd_r / srate * 1000;
+      _y = vista == 1 ? p2y(_v) : t2y(_v);
+      _x = gx + _c * CS;
+      band_rgb(sel, 0.7);
+      _px >= 0 && (vista == 2 || abs(_v - _pv) < $pi) ? gfx_line(_px, _py, _x, _y, 1);
+      _px = _x; _py = _y; _pv = _v; _c += 1;
+    );
+  );
+  // total (Lados primero, la principal encima)
+  _pass = _anyside ? 1 : 0;
+  while (_pass >= 0) (
+    _px = -1; _c = 0;
+    loop(NCOL + 1,
+      _v = vista == 1 ? wrap_pi(_pass ? phSide[_c] : phMain[_c]) : (_pass ? gdSide[_c] : gdMain[_c]) / srate * 1000;
+      _y = vista == 1 ? p2y(_v) : t2y(_v);
+      _x = gx + _c * CS;
+      _pass ? gfx_set(1.0, 0.55, 0.80, 0.8) : gfx_set(1.0, 0.62, 0.25, 1);
+      _px >= 0 && (vista == 2 || abs(_v - _pv) < $pi) ? ( gfx_line(_px, _py, _x, _y, 1); !_pass ? gfx_line(_px, _py - 1, _x, _y - 1, 1); );
+      _px = _x; _py = _y; _pv = _v; _c += 1;
+    );
+    _pass -= 1;
+  );
+  // lectura bajo el cursor
+  in_graph ? (
+    _f = x2f(mx);
+    total_pd(tan($pi * min(_f, srate * 0.4999) / srate), 0);
+    _dg = floor(wrap_pi(ph_r) * 180 / $pi + 0.5);
+    gfx_set(1.0, 0.62, 0.25, 0.35); gfx_line(mx, gy, mx, gy + gh - 1);
+    fmt_f(#a, _f);
+    sprintf(#s, "%s   fase %s%d grados   retardo %.2f ms", #a, _dg > 0 ? "+" : "", _dg, gd_r / srate * 1000);
+    fnt(1); gfx_measurestr(#s, _tw, _th);
+    _ty = gy + (_anyside ? 24 : 4) * SC;
+    gfx_set(0.04, 0.045, 0.06, 0.85); frect(gx + 6 * SC, _ty, _tw + 16 * SC, 20 * SC, 5 * SC);
+    gfx_set(1.0, 0.75, 0.50, 1); text_c(#s, gx + 6 * SC, _ty, _tw + 16 * SC, 20 * SC);
+  );
+);
 hit_add(gx, gy, gw, gh, 100);
+// selector de vista (arriba al centro de la grafica)
+_bw = 70 * SC; _bh = 20 * SC; _bx = gx + gw * 0.5 - (3 * _bw + 8 * SC) * 0.5; _by = gy + 6 * SC;
+button(37, _bx, _by, _bw, _bh, "Volumen", vista == 0, -1);
+button(38, _bx + _bw + 4 * SC, _by, _bw, _bh, "Fase", vista == 1, -1);
+button(39, _bx + 2 * (_bw + 4 * SC), _by, _bw, _bh, "Retardo", vista == 2, -1);
 
 // ---- puntos
 _b = 0;
@@ -1481,6 +1632,39 @@ sel >= 0 ? (
   button(35, _x, _y, 120 * SC, 28 * SC, "+ Campana", 0, -1);
   fnt(2); gfx_set(0.55, 0.58, 0.65, 1);
   text_l("Tambien: doble clic en la grafica, o clic derecho para elegir el tipo. Las zonas de abajo de la grafica explican que hay en cada frecuencia.", 14 * SC, py + 108 * SC, 20 * SC);
+);
+
+// ---- medidor de headroom: pico de entrada vs pico con la EQ (abajo a la derecha)
+_hw = 200 * SC; _hh = 88 * SC; _hx = WW - _hw - 14 * SC; _hy = py + 72 * SC;
+_hx >= 740 * SC ? (
+  _hov = hover_id == 36;
+  gfx_set(_hov ? 0.17 : 0.13, _hov ? 0.19 : 0.14, _hov ? 0.24 : 0.18, 1); frect(_hx, _hy, _hw, _hh, 6 * SC);
+  fnt(4); gfx_set(0.62, 0.65, 0.72, 1); text_l("PICOS (HEADROOM)", _hx + 10 * SC, _hy + 3 * SC, 18 * SC);
+  fnt(2); gfx_set(0.45, 0.48, 0.55, 1);
+  gfx_x = _hx; gfx_y = _hy + 3 * SC; gfx_drawstr("clic = reiniciar", 2 | 4, _hx + _hw - 10 * SC, _hy + 21 * SC);
+  _k = 0;
+  loop(3,
+    _ry = _hy + (24 + _k * 20) * SC;
+    _k < 2 ? (
+      _a = _k == 0 ? hr_in : hr_eq;
+      _a > 0.000001 ? sprintf(#s, "%.1f dB", 20 * log10(_a)) : strcpy(#s, "sin senal");
+      strcpy(#a, _k == 0 ? "Entrada" : "Con la EQ");
+      gfx_set(0.90, 0.92, 0.96, 1);
+    ) : (
+      hr_in > 0.000001 && hr_eq > 0.000001 ? (
+        _dd = 20 * log10(hr_eq / hr_in);
+        fmt_db(#s, _dd);
+        strcpy(#a, _dd > 0.1 ? "Pierdes headroom" : _dd < -0.1 ? "Ganas headroom" : "Diferencia");
+        _dd > 0.1 ? gfx_set(1.0, 0.55, 0.35, 1) : _dd < -0.1 ? gfx_set(0.42, 0.85, 0.55, 1) : gfx_set(0.90, 0.92, 0.96, 1);
+      ) : ( strcpy(#s, "-"); strcpy(#a, "Diferencia"); gfx_set(0.90, 0.92, 0.96, 1); );
+    );
+    _cr = gfx_r; _cg = gfx_g; _cb = gfx_b;
+    fnt(2); gfx_set(0.55, 0.58, 0.65, 1); text_l(#a, _hx + 10 * SC, _ry, 18 * SC);
+    fnt(1); gfx_set(_cr, _cg, _cb, 1);
+    gfx_x = _hx; gfx_y = _ry; gfx_drawstr(#s, 2 | 4, _hx + _hw - 10 * SC, _ry + 18 * SC);
+    _k += 1;
+  );
+  hit_add(_hx, _hy, _hw, _hh, 36);
 );
 
 // ---- pie: ayuda contextual
