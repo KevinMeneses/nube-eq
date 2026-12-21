@@ -1,5 +1,6 @@
 -- Carga Nube EQ en una pestaña nueva, renderiza cada caso y cierra la pestaña.
--- Uso: REAPER -nonewinst tests/render_cases.lua   (escribe tests/out/*.wav y tests/out/log.txt)
+-- Uso: tests/run.sh (instancia propia de REAPER; escribe tests/out/*.wav y tests/out/log.txt).
+-- NUBE_FX elige la carpeta del efecto en Effects (por defecto "Nube EQ"; "Nube EQ Dev" para una rama).
 local ROOT = debug.getinfo(1, "S").source:match("^@(.*)/[^/]*$")
 local OUT = ROOT .. "/out"
 os.execute('mkdir -p "' .. OUT .. '"')
@@ -93,7 +94,7 @@ for _, c in ipairs(CASES) do
   reaper.SetMediaItemTake_Source(take, s)
   reaper.UpdateItemInProject(item)
   while reaper.TrackFX_GetCount(tr) > 0 do reaper.TrackFX_Delete(tr, 0) end
-  local fx = reaper.TrackFX_AddByName(tr, "JS:Nube EQ/nube_eq.jsfx", false, -1)
+  local fx = reaper.TrackFX_AddByName(tr, "JS:" .. (os.getenv("NUBE_FX") or "Nube EQ") .. "/nube_eq.jsfx", false, -1)
   if fx < 0 then log("ERROR no cargó el FX") break end
   for _, pv in ipairs(params) do
     local idx, v = pv[1], pv[2]

@@ -24,8 +24,9 @@ local item = reaper.AddMediaItemToTrack(tr); local take = reaper.AddTakeToMediaI
 local src = reaper.PCM_Source_CreateFromFile(AUDIO); reaper.SetMediaItemTake_Source(take, src)
 reaper.SetMediaItemInfo_Value(item, "D_LENGTH", 60)
 reaper.UpdateArrange()
-local fx = reaper.TrackFX_AddByName(tr, "JS:Nube EQ/nube_eq.jsfx", false, -1)
+local fx = reaper.TrackFX_AddByName(tr, "JS:" .. (os.getenv("NUBE_FX") or "Nube EQ") .. "/nube_eq.jsfx", false, -1)
 local mode = os.getenv("NUBE_DEMO") or "voz"
+local loop_len = 60
 if mode == "voz" then
   band(tr, fx, 5, 3, 80, 0, 0.707, 3)
   band(tr, fx, 2, 1, 110, -6, 0.7)
@@ -35,9 +36,15 @@ if mode == "voz" then
   band(tr, fx, 6, 0, 7500, 5.5, 1.2)
   band(tr, fx, 7, 2, 11000, -4.5, 0.7)
   band(tr, fx, 8, 0, 1500, -3, 0.6, 3, 2)
+elseif mode == "kick" then
+  -- como en el video de SLATIN: corte de graves que gira la fase y sube el pico del kick (NUBE_AUDIO = un kick)
+  band(tr, fx, 1, 3, 30, 0, 0.707, 5)
+  band(tr, fx, 2, 0, 3500, 2, 1.5)
+  loop_len = 0.6
+  reaper.SetMediaItemInfo_Value(item, "D_LENGTH", loop_len)
 end
 reaper.TrackFX_Show(tr, fx, 3)
-reaper.GetSet_LoopTimeRange(true, true, 0, 60, false)
+reaper.GetSet_LoopTimeRange(true, true, 0, loop_len, false)
 reaper.GetSetRepeat(1)
 reaper.OnPlayButton()
 local f = io.open(ROOT .. "/out/ui.txt", "w"); f:write("done\n"); f:close()

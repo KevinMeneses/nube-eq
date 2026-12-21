@@ -125,5 +125,36 @@ scalar("preset4_s", rms_db("preset4_s"), -10 + x5, 0.5)
 # sidechain: con "voz" en 3/4 (0.2-1.0 s) la campana Mid de 1.5 kHz baja hasta -5 dB; sin voz, 0 dB
 scalar("sc_duck con voz", rms_db("sc_duck", 0.5, 0.95), -15.0, 0.6)
 scalar("sc_duck sin voz", rms_db("sc_duck", 1.6, 1.95), -10.0, 0.3)
+# fase y retardo de grupo que dibuja la vista Fase / Retardo (phase_gd del plugin, corrido como ReaScript EEL)
+# contra lo medido en los renders del impulso
+def measured_at(name, f):
+    x, _ = sf.read(D / f"{name}.wav"); n = 65536
+    X = np.fft.rfft(x[:n, 0]); fr = np.fft.rfftfreq(n, 1 / SR)
+    H = X / (0.5 * np.exp(-2j * np.pi * fr * (SR // 10) / SR))
+    return np.interp(f, fr, H.real) + 1j * np.interp(f, fr, H.imag)
+
+pf = D / "phase.txt"
+if not pf.exists() or "done" not in pf.read_text():
+    print("MAL fase: falta tests/out/phase.txt (corre tests/run.sh)"); fails += 1
+else:
+    calc = {}
+    for ln in pf.read_text().splitlines():
+        p = ln.split()
+        if len(p) == 4: calc.setdefault(p[0], []).append((float(p[1]), float(p[2]), float(p[3])))
+    for name, rows in calc.items():
+        f = np.array([r[0] for r in rows]); ph = np.array([r[1] for r in rows]); gd = np.array([r[2] for r in rows])
+        h = measured_at(name, f)
+        ok = db(h) > -50   # en el fondo de un corte la fase medida es ruido
+        dph = (np.degrees(np.angle(h)) - ph + 180) % 360 - 180
+        df = np.maximum(f * 0.01, 2.0)
+        mg = -np.angle(measured_at(name, f + df) / measured_at(name, f - df)) / (2 * np.pi * 2 * df) * 1000
+        ok_gd = ok & (db(measured_at(name, f - df)) > -50) & (db(measured_at(name, f + df)) > -50)
+        e_ph = np.abs(dph[ok]).max()
+        e_gd = (np.abs(mg - gd) / np.maximum(np.abs(mg), 0.05))[ok_gd].max()
+        bad = e_ph > 1.0 or e_gd > 0.05
+        fails += bad
+        print(f"{'MAL' if bad else 'OK '} fase {name:14s} err máx {e_ph:5.2f} grados | retardo err máx {e_gd * 100:4.1f} % | "
+              + " ".join(f"{int(a)}:{b:+.0f}°/{c:.2f}ms" for a, b, c in zip(f[::3], ph[::3], gd[::3])))
+
 print("\nFALLAS:", fails)
 sys.exit(1 if fails else 0)
