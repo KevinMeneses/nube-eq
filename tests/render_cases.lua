@@ -12,6 +12,7 @@ local function G(g) return g - 1 end
 local function B(b, p) return 6 + (b - 1) * 12 + p end
 local LIN = 6 + 16 * 12   -- slider203 "Modo de fase" (va despues de las bandas): 0 minima, 1 lineal
 local LINP = {{LIN, 1}}
+local NATP = {{LIN, 2}}
 local ST, TY, FR, GA, Q, SL, CH, DR, TH, AT, RE, SRC = 0,1,2,3,4,5,6,7,8,9,10,11
 
 local function band(b, ty, f, g, q, sl, ch)
@@ -75,6 +76,25 @@ local CASES = {
   {"preset4_s",   "sine5k.wav",    {{G(6), 4}}},
   {"sc_duck",     "sidechain4.wav", {{G(6), 5}}, 4},
   -- fase lineal: mismas curvas que en minima, sin giro de fase (REAPER compensa la latencia en el render)
+  -- anti-cramping (Minima): bandas cerca de Nyquist
+  {"hf_bell16k_+6",   "impulse.wav",   band(1, 0, 16000, 6, 1)},
+  {"hf_bell12k_-8_q2","impulse.wav",   band(1, 0, 12000, -8, 2)},
+  {"hf_hs12k_+6",     "impulse.wav",   band(1, 2, 12000, 6, 0.707)},
+  {"hf_lpf16k_12",    "impulse.wav",   band(1, 4, 16000, 0, 0.707, 1)},
+  -- fase natural
+  {"nat_flat",        "impulse.wav",   NATP},
+  {"nat_bell1k_+6",   "impulse.wav",   cat(NATP, band(1, 0, 1000, 6, 1))},
+  {"nat_hpf100_24",   "impulse.wav",   cat(NATP, band(1, 3, 100, 0, 0.707, 3))},
+  {"nat_bell16k_+6",  "impulse.wav",   cat(NATP, band(1, 0, 16000, 6, 1))},
+  {"nat_bell12k_-8_q2","impulse.wav",  cat(NATP, band(1, 0, 12000, -8, 2))},
+  {"nat_hs12k_+6",    "impulse.wav",   cat(NATP, band(1, 2, 12000, 6, 0.707))},
+  {"nat_lpf16k_12",   "impulse.wav",   cat(NATP, band(1, 4, 16000, 0, 0.707, 1))},
+  {"nat_three_bands", "impulse.wav",   cat(NATP, band(1, 3, 80, 0, 0.707, 3), band(2, 0, 315, -5.5, 1.2), band(3, 2, 10000, 3, 0.707))},
+  {"nat_mid_bell1k_-12","impulse_L.wav", cat(NATP, band(1, 0, 1000, -12, 1, 3, 1))},
+  {"nat_side_bell1k_-12","impulse_L.wav",cat(NATP, band(1, 0, 1000, -12, 1, 3, 2))},
+  {"nat_delta_bell",  "impulse.wav",   cat(NATP, band(1, 0, 1000, 6, 1), {{G(5), 1}})},
+  {"nat_step",        "sine1k.wav",    cat(NATP, band(1, 0, 1000, 0, 1)), env = {B(1,GA), {{0, 0}, {1.0, 6}}}},
+  {"nat_dyn5k",       "sine5k.wav",    cat(NATP, band(1, 0, 5000, 0, 1.5), {{B(1,DR),-6},{B(1,TH),-30},{B(1,AT),1},{B(1,RE),80}})},
   {"lin_flat",        "impulse.wav",   LINP},
   {"lin_bell1k_+6",   "impulse.wav",   cat(LINP, band(1, 0, 1000, 6, 1))},
   {"lin_bell1k_-12_q4","impulse.wav",  cat(LINP, band(1, 0, 1000, -12, 4))},

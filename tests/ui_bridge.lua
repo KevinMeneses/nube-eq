@@ -1,7 +1,7 @@
 -- Puente para las pruebas de clic (lo lanza tests/ui_fase_test.py en una instancia PROPIA de REAPER, -newinst).
 -- Espera a que REAPER termine de arrancar, arma la demo (tests/ui_demo.lua) y queda en un bucle que:
 --   - escribe tests/out/live.txt con el estado de transporte y de las bandas (como ui_dump.lua),
---   - lee tests/out/cmd.txt ("play" / "stop" / "lin1" / "lin0") y lo ejecuta.
+--   - lee tests/out/cmd.txt ("play" / "stop" / "lin1" / "lin0" / "nat") y lo ejecuta.
 -- Nunca cierra REAPER (la prueba mata solo su propio proceso).
 local ROOT = debug.getinfo(1, "S").source:match("^@(.*)/[^/]*$")
 local OUT = ROOT .. "/out"
@@ -35,8 +35,8 @@ local function loop()
     if c then
       local cmd = c:read("*l") or ""; c:close(); os.remove(OUT .. "/cmd.txt")
       if cmd == "play" then reaper.OnPlayButton() elseif cmd == "stop" then reaper.OnStopButton()
-      elseif cmd == "lin1" or cmd == "lin0" then   -- "Modo de fase" (slider203, va despues de las bandas)
-        reaper.TrackFX_SetParam(reaper.GetTrack(0, 0), 0, 6 + 16 * 12, cmd == "lin1" and 1 or 0) end
+      elseif cmd == "lin1" or cmd == "lin0" or cmd == "nat" then   -- "Modo de fase" (slider203, va despues de las bandas)
+        reaper.TrackFX_SetParam(reaper.GetTrack(0, 0), 0, 6 + 16 * 12, cmd == "lin1" and 1 or cmd == "nat" and 2 or 0) end
     end
     dump()
   end

@@ -235,6 +235,14 @@ def main():
     img = ui.shot("8_lineal_retardo")
     ok("Lineal: retardo plano (curva en una sola linea)", count(img, box2x(GRAPH), ORANGE) > 1500)
     ok("Lineal: el menu se cerro y la vista paso a Retardo", count(img, box2x((BTN["Retardo"] - 20, BTN_Y - 6, BTN["Retardo"] + 20, BTN_Y + 6)), BLUE) > 200)
+    # natural: el HPF vuelve a girar la fase (como la analogica), nota de 4 ms y el menu dice "Natural"
+    cmd("nat"); time.sleep(1.0)
+    ui.click(BTN["Fase"], BTN_Y); ui.move(fx(1000), dy(-9))
+    img = ui.shot("8b_natural_fase")
+    n_mid, n_all = count(img, band0, ORANGE), count(img, box2x(GRAPH), ORANGE)
+    ok("Natural: el HPF gira la fase otra vez (curva fuera de la linea del 0)", n_all - n_mid > 300, f"{n_all - n_mid} fuera")
+    ok("Natural: nota de la latencia", count(img, box2x((GX + 8, GYc + GH - 36, GX + 500, GYc + GH - 20)), NOTE) > 100)
+    ok("Natural: el menu Fase dice 'Natural'", count(img, sel, lambda r, g, b: r > 200 and g > 200 and b > 200) > 40)
     cmd("lin0"); time.sleep(1.0)
 
     # 7) volver a Volumen: la curva naranja desaparece

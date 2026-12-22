@@ -1,5 +1,5 @@
 -- CPU: render de 60 s en varios casos (peor caso en fase minima: 16 bandas dinamicas en Mid; en fase lineal:
--- 16 bandas fijas, con Mid/Side, y moviendo una banda todo el tiempo = rediseno del FIR en cada bloque).
+-- 16 bandas fijas, con Mid/Side, y moviendo una banda todo el tiempo = rediseno del FIR en cada bloque; igual en natural).
 -- NUBE_FX elige la carpeta del efecto (por defecto "Nube EQ").
 local OUT = debug.getinfo(1, "S").source:match("^@(.*)/[^/]*$") .. "/out"
 local AUDIO = os.getenv("HOME") .. "/Music/ClaudeBeats/Master/Nube baja (master X20).wav"
@@ -26,8 +26,8 @@ local t_full = render("perf_16din", 1, function(fx)
     reaper.TrackFX_SetParamNormalized(tr, fx, o + 2, (b - 0.5) / 16)
   end end)
 local LIN = 6 + 16 * 12
-local function bells(fx, chan_of)
-  reaper.TrackFX_SetParam(tr, fx, LIN, 1)
+local function bells(fx, chan_of, mode)
+  reaper.TrackFX_SetParam(tr, fx, LIN, mode or 1)
   for b = 1, 16 do local o = 6 + (b - 1) * 12
     reaper.TrackFX_SetParam(tr, fx, o, 1); reaper.TrackFX_SetParam(tr, fx, o + 1, 0)
     reaper.TrackFX_SetParam(tr, fx, o + 3, (b % 2 == 0) and 2 or -2); reaper.TrackFX_SetParam(tr, fx, o + 6, chan_of(b))
@@ -42,9 +42,17 @@ local t_lin_mov = render("perf_lin_mov", 1, function(fx)
   reaper.InsertEnvelopePoint(env, 0, -6, 0, 0, false, true); reaper.InsertEnvelopePoint(env, 60, 6, 0, 0, false, true)
   reaper.Envelope_SortPoints(env)
 end)
+local t_nat_ms = render("perf_nat16ms", 1, function(fx) bells(fx, function(b) return (b % 2) + 1 end, 2) end)
+local t_nat_mov = render("perf_nat_mov", 1, function(fx)
+  bells(fx, function(b) return (b % 2) + 1 end, 2)
+  local env = reaper.GetFXEnvelope(tr, fx, 6 + 3, true)
+  reaper.InsertEnvelopePoint(env, 0, -6, 0, 0, false, true); reaper.InsertEnvelopePoint(env, 60, 6, 0, 0, false, true)
+  reaper.Envelope_SortPoints(env)
+end)
 local function pc(t) return (t - t_empty) / 60 * 100 end
 f:write(string.format("sin plugin %.2f s | minima 16 dinamicas M/S %.2f s (%.2f %% de un nucleo)\n", t_empty, t_full, pc(t_full)))
 f:write(string.format("lineal 16 fijas %.2f s (%.2f %%) | lineal 16 M/S %.2f s (%.2f %%) | lineal moviendo una banda %.2f s (%.2f %%)\n",
   t_lin, pc(t_lin), t_lin_ms, pc(t_lin_ms), t_lin_mov, pc(t_lin_mov)))
+f:write(string.format("natural 16 M/S %.2f s (%.2f %%) | natural moviendo una banda %.2f s (%.2f %%)\n", t_nat_ms, pc(t_nat_ms), t_nat_mov, pc(t_nat_mov)))
 reaper.Main_SaveProjectEx(0, OUT .. "/_tmp_perf.rpp", 0); reaper.Main_openProject("noprompt:" .. OUT .. "/_tmp_perf.rpp"); reaper.Main_OnCommand(40860, 0)
 f:write("done\n"); f:close()

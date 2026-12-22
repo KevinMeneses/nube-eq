@@ -52,12 +52,18 @@ Ecualizador paramétrico para REAPER (JSFX, macOS/Windows/Linux), pensado para m
     buses con mics que se suman. A cambio hay 128 ms de latencia a 44.1/48 kHz, que REAPER compensa solo.
     Sirve para mezclar o masterizar, no para tocar en vivo. Las bandas dinámicas siguen en fase mínima (ya no hay
     latencia extra), y las vistas Fase/Retardo muestran solo lo que giran ellas.
-  - Cambiar de modo corta el sonido un instante (hay que recargar el FIR); mover bandas en Lineal no hace clic,
-    porque pasa de un filtro al otro con un crossfade.
+  - *Natural*: volumen y fase como los de una EQ analógica de verdad, también en los agudos. Una campana de aire
+    en 16 kHz suena como se dibuja, sin pre-eco y con solo 4 ms de latencia (REAPER también la compensa). Es la
+    opción para voces y buses cuando quieres el carácter "de consola" sin perder agudos.
+  - Cambiar de modo corta el sonido un instante (hay que recargar el FIR); mover bandas en Lineal o Natural no hace
+    clic, porque pasa de un filtro al otro con un crossfade.
+- **Anti-cramping** (en todos los modos): las bandas cerca de 20 kHz ya no se aplastan contra el límite de 24 kHz
+  (a 48 kHz). Una campana de +6 dB en 16 kHz conserva su ancho: antes se desviaba hasta 2.9 dB de la curva
+  analógica, ahora 0.6 dB; un corte de agudos en 16 kHz, de 7.6 dB a 0.6 dB. En Natural el error es de 0 dB.
   - Ojo: en fase lineal un corte o una campana muy angosta en graves deja un "pre-eco" (la oscilación empieza antes
     del golpe); en kicks suele notarse menos que el giro de fase, pero conviene escuchar los dos modos.
-- CPU (render de 60 s, % de un núcleo): peor caso en Mínima, 16 bandas dinámicas en M/S, ~5.6 %. En Lineal:
-  16 bandas ~1.2 %, en M/S ~2.1 %, moviendo una banda todo el tiempo ~2.9 %.
+- CPU (render de 60 s, % de un núcleo): peor caso en Mínima, 16 bandas dinámicas en M/S, ~5.7 %. En Lineal:
+  16 bandas ~1.1 %, en M/S ~1.9 %, moviendo una banda todo el tiempo ~3.4 %. En Natural, 16 bandas M/S ~5.7 %.
 
 ## Instalar
 
@@ -80,7 +86,7 @@ abierta sigue con el código anterior.
 | Borrar | **Alt+clic** sobre el punto, botón *Eliminar*, o tecla **delete** (la de borrar del Mac; la "Supr" de teclado extendido la usa REAPER) |
 | Menú de la banda | Clic derecho sobre el punto o su número: tipo, canal, pendiente, dinámica, solo, duplicar |
 | Solo | Botón *Solo* o tecla **S** |
-| Modo de fase | Menú *Fase* a la izquierda de los botones de vista: *Mínima* o *Lineal* |
+| Modo de fase | Menú *Fase* a la izquierda de los botones de vista: *Mínima*, *Lineal* o *Natural* |
 | Ver fase / retardo | Botones *Volumen*, *Fase*, *Retardo* arriba de la gráfica; pasa el mouse para leer el valor en esa frecuencia |
 | Reiniciar los picos | Clic en el cuadro *Picos (headroom)* |
 | Perillas | Arrastra arriba/abajo o usa la rueda; **Shift** = fino; doble clic = valor por defecto |
@@ -129,6 +135,9 @@ Para guardar los tuyos usa el botón **+** de la ventana del FX (presets normale
     Casos `lin_*`: en fase lineal la curva es la misma que en mínima (±0.3 dB) con fase 0 tras quitar el retardo;
     M/S, solo L, Δ, una banda dinámica después del FIR, latencia bien compensada por REAPER, y un salto de +6 dB
     automatizado sin clic (residuo de la 2.ª diferencia de un seno < 0.005; sin el crossfade da 0.29).
+    La teoría es la EQ analógica (prototipos RBJ sin bilineal, Butterworth analógico); casos `hf_*` en 8–20 kHz
+    comprueban el anti-cramping y muestran cuánto se apartaba el RBJ. Casos `nat_*`: en Natural volumen (±0.3 dB) y
+    fase (±3°) iguales a la analógica, M/S, Δ, dinámica, latencia y salto sin clic.
     `NUBE_CASE=nombre` renderiza un solo caso. `NUBE_FX="Nube EQ Dev"` prueba una rama enlazada en `Effects/Nube EQ Dev/` en vez del FX instalado.
   - `tests/ui_demo.lua` / `tests/ui_close.lua`: abren y cierran una pestaña de demo con el plugin y audio.
   - `tests/ui_fase_test.py` (+ `ui_bridge.lua`, `winat.swift`): pruebas de clic de las vistas Volumen / Fase / Retardo
@@ -139,6 +148,7 @@ Para guardar los tuyos usa el botón **+** de la ventana del FX (presets normale
     play vuelve a medir ("Ganas headroom" con el HPF en 60 Hz, que ya quita la fundamental del kick), y en fase
     lineal: fase y retardo planos, la nota de la latencia, y que el menú *Fase* abra y diga "Lineal".
   - `tests/perf.lua`: mide la CPU en el peor caso de cada modo.
+    `tests/ui_fase_test.py` también prueba Natural: el HPF vuelve a girar la fase, nota de 4 ms, menú "Natural".
   - `tests/ui.py` + `tests/ui_dump.lua` + `tests/scroll.swift`: para probar la interfaz con el mouse
     (`cliclick`; la rueda con `swift tests/scroll.swift N`). `ui_dump.lua` lee el estado real de las bandas.
     Probado: doble clic para agregar, arrastrar puntos, rueda (Q y perillas), menús y submenús, presets,
@@ -156,8 +166,17 @@ Para guardar los tuyos usa el botón **+** de la ventana del FX (presets normale
   Ω = tan(πf/fs)/g, así que la fase de cada etapa es arg(numerador) − arg(denominador) y el retardo de grupo es
   −dφ/dΩ · dΩ/dω, con dΩ/dω = (1 + T²)/(2g): todo analítico, en la interfaz, sin tocar el audio. La fase se dibuja
   envuelta en ±180° (como Pro-Q o Equilibrium); el retardo, con escala automática 0.5–1000 ms.
+- Anti-cramping: cada etapa es un biquad "matched" (Vicanek, *Matched Second Order Digital Filters*). Los polos
+  salen de la etapa analógica por invariancia al impulso, y el volumen se iguala al analógico en 0 Hz, en Nyquist y en
+  la frecuencia de la etapa. Ese biquad se guarda como SVF (la bilineal inversa de cualquier biquad estable da g, k y
+  m0..m2), así que el audio, la curva, la fase y el retardo dibujados se calculan con el mismo código de antes.
+  Un biquad no puede copiar la caída analógica completa: en la caída de un corte de agudos queda hasta ~1 dB.
+- Fase natural: las bandas fijas siguen como IIR matched, y después va un FIR corto de corrección por bin,
+  C = H analógica / H del IIR (complejo, casi 1). Es una matriz 2×2 por bin para M/S, con 256 taps (512 arriba de
+  60 kHz) y el mismo motor particionado en bloques de 64: latencia 192 muestras. Las vistas dibujan la fase del IIR,
+  que solo se aparta de la analógica arriba de ~10 kHz (unos pocos grados).
 - Fase lineal: las bandas fijas se juntan en un FIR simétrico de 8192 taps (16384 arriba de 60 kHz), diseñado por
-  muestreo en frecuencia (|H| de las mismas etapas SVF, IFFT, ventana Hann). Se aplica con convolución particionada
+  muestreo en frecuencia (|H| de la EQ analógica, IFFT, ventana Hann). Se aplica con convolución particionada
   uniforme (overlap-save, bloques de 2048, FFT de 4096). La latencia es bloque + mitad del FIR = 6144 muestras, y se
   informa con `pdc_delay`. Mid/Side: H = M·diag(HM, HS)·M⁻¹·diag(HL, HR), una matriz 2×2 real por bin; sin bandas
   M/S los cruces L↔R valen 0 y no se calculan. Al cambiar la EQ se diseña el otro juego de kernels y se cruzan

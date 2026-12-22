@@ -53,7 +53,7 @@ GLOBALS = [
 # sliders que van DESPUES de las bandas: REAPER numera los parametros por orden de declaracion, asi que uno
 # nuevo al final no corre los indices de las bandas (no rompe automatizacion ni proyectos guardados)
 TAIL = [
-    (P0 + NB * NP, "0<0,1,1{Minima (sin latencia),Lineal}>-Modo de fase"),
+    (P0 + NB * NP, "0<0,2,1{Minima (sin latencia),Lineal,Natural}>-Modo de fase"),
 ]
 
 TYPES = "Campana,Shelf grave,Shelf agudo,Corte grave (HPF),Corte agudo (LPF),Notch,Pasa banda"
@@ -107,7 +107,7 @@ def dup_coeffs(src):
     a = src.index("//@@COEFFS_BEGIN"); b = src.index("//@@COEFFS_END")
     block = src[a:b]
     ui = block
-    for fn in ("set_stage", "cut1", "cut2", "calc_coeffs"):
+    for fn in ("ana_m2", "ana_stage", "set_stage", "cut1", "cut2", "calc_coeffs"):
         ui = re.sub(r"\b%s\(" % fn, fn + "_ui(", ui)
     return src[:b] + ui + src[b:]
 
