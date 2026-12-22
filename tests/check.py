@@ -156,5 +156,59 @@ else:
         print(f"{'MAL' if bad else 'OK '} fase {name:14s} err máx {e_ph:5.2f} grados | retardo err máx {e_gd * 100:4.1f} % | "
               + " ".join(f"{int(a)}:{b:+.0f}°/{c:.2f}ms" for a, b, c in zip(f[::3], ph[::3], gd[::3])))
 
+# ---- fase lineal: |H| como en minima y fase ~0 (sin giro) una vez quitado el retardo
+def measured_off(name, off, ch=0, f=FREQS):
+    x, _ = sf.read(D / f"{name}.wav"); n = 65536
+    X = np.fft.rfft(x[off - 4096:off - 4096 + n, ch]); fr = np.fft.rfftfreq(n, 1 / SR)
+    H = X / (0.5 * np.exp(-2j * np.pi * fr * 4096 / SR))
+    return np.interp(f, fr, H.real) + 1j * np.interp(f, fr, H.imag)
+
+if (D / "lin_flat.wav").exists():
+    xf, _ = sf.read(D / "lin_flat.wav")
+    off = int(np.argmax(np.abs(xf[:, 0])))
+    lat = off - SR // 10
+    print(f"{'OK ' if lat == 0 else 'MAL'} lin latencia compensada en el render: impulso en {off} (corrimiento {lat} muestras)")
+    fails += lat != 0
+    def check_lin(name, h_exp, ch=0, tol=0.3, f=FREQS):
+        global fails
+        h = measured_off(name, off, ch, f); e = db(h_exp)
+        okm = e > -30
+        err = np.abs(db(h) - e)[okm].max()
+        # fase: el FIR es real y >= 0 en frecuencia -> fase 0 donde la curva no es un fondo
+        okp = e > -20
+        ph = np.degrees(np.angle(h * np.sign(np.real(h_exp)) if np.iscomplexobj(h_exp) else h))
+        eph = np.abs(ph[okp]).max()
+        bad = err > tol or eph > 3
+        fails += bad
+        print(f"{'MAL' if bad else 'OK '} {name:20s} err máx {err:5.2f} dB | fase máx {eph:5.2f} grados | "
+              + " ".join(f"{a}:{b:+.1f}" for a, b in zip(f, db(h))))
+    check_lin("lin_flat", np.ones(len(FREQS)), tol=0.01)
+    check_lin("lin_bell1k_+6", np.abs(resp([rbj("bell", 1000, 6, 1)])))
+    check_lin("lin_bell1k_-12_q4", np.abs(resp([rbj("bell", 1000, -12, 4)])))
+    check_lin("lin_hpf100_24", np.abs(resp(bw(4, 100, "high"))), tol=0.5)
+    check_lin("lin_ls200_-6", np.abs(resp([rbj("ls", 200, -6, 0.707)])))
+    check_lin("lin_hs8k_+4", np.abs(resp([rbj("hs", 8000, 4, 0.707)])))
+    check_lin("lin_three_bands", np.abs(resp(bw(4, 80, "high") + [rbj("bell", 315, -5.5, 1.2), rbj("hs", 10000, 3, 0.707)])), tol=0.5)
+    gm = np.abs(resp([rbj("bell", 1000, -12, 1)]))   # impulso solo en L: L = (gm + 1)/2, R = (gm - 1)/2 (fase 0 o 180)
+    check_lin("lin_mid_bell1k_-12", 0.5 * gm + 0.5, ch=0)
+    check_lin("lin_side_bell1k_-12", 0.5 + 0.5 * gm, ch=0)
+    check_lin("lin_left_only_+6", np.abs(resp([rbj("bell", 1000, 6, 1)])), ch=0)
+    check_lin("lin_left_only_+6", np.ones(len(FREQS)), ch=1, tol=0.01)
+    # delta: H - 1 (real: positivo arriba de ~1 dB de la campana)
+    hd = np.abs(resp([rbj("bell", 1000, 6, 1)])) - 1
+    check_lin("lin_delta_bell", hd, tol=0.3)
+    scalar("lin_dyn5k", rms_db("lin_dyn5k"), -16.0, 0.4)
+    # sin clic al cambiar la EQ: residuo de la 2a diferencia de un seno de 1 kHz (~0 si la amplitud cambia suave)
+    xs, _ = sf.read(D / "lin_step.wav"); y = xs[:, 0]; w = 2 * np.pi * 1000 / SR
+    r = np.abs(y[2:] - 2 * np.cos(w) * y[1:-1] + y[:-2])
+    seg = r[int(0.5 * SR):int(1.6 * SR)]
+    a0 = np.sqrt(2) * np.sqrt(np.mean(y[int(0.3 * SR):int(0.9 * SR)] ** 2)); a1 = np.sqrt(2) * np.sqrt(np.mean(y[int(1.3 * SR):int(1.9 * SR)] ** 2))
+    gain = 20 * np.log10(a1 / a0)
+    bad = seg.max() > 0.005 or abs(gain - 6) > 0.3
+    fails += bad
+    print(f"{'MAL' if bad else 'OK '} lin_step (sin clic)   residuo máx {seg.max():.5f} (límite 0.005) | salto {gain:+.2f} dB (esperado +6)")
+else:
+    print("MAL fase lineal: faltan los renders lin_*"); fails += 1
+
 print("\nFALLAS:", fails)
 sys.exit(1 if fails else 0)

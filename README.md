@@ -46,7 +46,18 @@ Ecualizador paramétrico para REAPER (JSFX, macOS/Windows/Linux), pensado para m
   sube el pico sin que subieras nada (típico de un corte de graves en un kick), dice "Pierdes headroom". Se reinicia
   al cambiar la EQ, al dar play o con un clic.
 - **Presets**, entre ellos la cadena de voz de *Nube baja* sumada en una sola EQ.
-- Fase mínima, sin latencia. CPU: el peor caso (16 bandas dinámicas en M/S) usa ~0.3 % de un núcleo.
+- **Modo de fase** (menú *Fase* arriba de la gráfica):
+  - *Mínima* (por defecto): sin latencia, gira la fase como una EQ analógica.
+  - *Lineal*: las bandas fijas no giran la fase, así que el golpe del kick queda intacto y sirve en paralelo o en
+    buses con mics que se suman. A cambio hay 128 ms de latencia a 44.1/48 kHz, que REAPER compensa solo.
+    Sirve para mezclar o masterizar, no para tocar en vivo. Las bandas dinámicas siguen en fase mínima (ya no hay
+    latencia extra), y las vistas Fase/Retardo muestran solo lo que giran ellas.
+  - Cambiar de modo corta el sonido un instante (hay que recargar el FIR); mover bandas en Lineal no hace clic,
+    porque pasa de un filtro al otro con un crossfade.
+  - Ojo: en fase lineal un corte o una campana muy angosta en graves deja un "pre-eco" (la oscilación empieza antes
+    del golpe); en kicks suele notarse menos que el giro de fase, pero conviene escuchar los dos modos.
+- CPU (render de 60 s, % de un núcleo): peor caso en Mínima, 16 bandas dinámicas en M/S, ~5.6 %. En Lineal:
+  16 bandas ~1.2 %, en M/S ~2.1 %, moviendo una banda todo el tiempo ~2.9 %.
 
 ## Instalar
 
@@ -69,6 +80,7 @@ abierta sigue con el código anterior.
 | Borrar | **Alt+clic** sobre el punto, botón *Eliminar*, o tecla **delete** (la de borrar del Mac; la "Supr" de teclado extendido la usa REAPER) |
 | Menú de la banda | Clic derecho sobre el punto o su número: tipo, canal, pendiente, dinámica, solo, duplicar |
 | Solo | Botón *Solo* o tecla **S** |
+| Modo de fase | Menú *Fase* a la izquierda de los botones de vista: *Mínima* o *Lineal* |
 | Ver fase / retardo | Botones *Volumen*, *Fase*, *Retardo* arriba de la gráfica; pasa el mouse para leer el valor en esa frecuencia |
 | Reiniciar los picos | Clic en el cuadro *Picos (headroom)* |
 | Perillas | Arrastra arriba/abajo o usa la rueda; **Shift** = fino; doble clic = valor por defecto |
@@ -114,15 +126,19 @@ Para guardar los tuyos usa el botón **+** de la ventana del FX (presets normale
     tipos, pendientes, M/S/L/R, 16 bandas, bypass, salida, auto gain, Δ, dinámica, sidechain y presets.
     Además corre `phase_gd` (el código de la vista Fase/Retardo, extraído de la plantilla por `tests/make_phase_eval.py`)
     como ReaScript EEL y lo compara con la fase y el retardo medidos en los renders (±1°, ±5 %).
-    `NUBE_FX="Nube EQ Dev"` prueba una rama enlazada en `Effects/Nube EQ Dev/` en vez del FX instalado.
+    Casos `lin_*`: en fase lineal la curva es la misma que en mínima (±0.3 dB) con fase 0 tras quitar el retardo;
+    M/S, solo L, Δ, una banda dinámica después del FIR, latencia bien compensada por REAPER, y un salto de +6 dB
+    automatizado sin clic (residuo de la 2.ª diferencia de un seno < 0.005; sin el crossfade da 0.29).
+    `NUBE_CASE=nombre` renderiza un solo caso. `NUBE_FX="Nube EQ Dev"` prueba una rama enlazada en `Effects/Nube EQ Dev/` en vez del FX instalado.
   - `tests/ui_demo.lua` / `tests/ui_close.lua`: abren y cierran una pestaña de demo con el plugin y audio.
   - `tests/ui_fase_test.py` (+ `ui_bridge.lua`, `winat.swift`): pruebas de clic de las vistas Volumen / Fase / Retardo
     y del medidor de picos, en una instancia propia de REAPER con un kick en loop (`NUBE_DEMO=kick`). Antes de cada
     clic comprueba que la ventana bajo el mouse sea de esa instancia. Verifica con capturas y el estado de las bandas:
     curva naranja solo en Fase/Retardo, botón encendido, lectura bajo el cursor, arrastrar un punto en vista Fase,
     doble clic en un botón no agrega banda, "Pierdes headroom" con el HPF en 30 Hz, clic reinicia los picos,
-    play vuelve a medir ("Ganas headroom" con el HPF en 60 Hz, que ya quita la fundamental del kick).
-  - `tests/perf.lua`: mide la CPU en el peor caso.
+    play vuelve a medir ("Ganas headroom" con el HPF en 60 Hz, que ya quita la fundamental del kick), y en fase
+    lineal: fase y retardo planos, la nota de la latencia, y que el menú *Fase* abra y diga "Lineal".
+  - `tests/perf.lua`: mide la CPU en el peor caso de cada modo.
   - `tests/ui.py` + `tests/ui_dump.lua` + `tests/scroll.swift`: para probar la interfaz con el mouse
     (`cliclick`; la rueda con `swift tests/scroll.swift N`). `ui_dump.lua` lee el estado real de las bandas.
     Probado: doble clic para agregar, arrastrar puntos, rueda (Q y perillas), menús y submenús, presets,
@@ -140,6 +156,12 @@ Para guardar los tuyos usa el botón **+** de la ventana del FX (presets normale
   Ω = tan(πf/fs)/g, así que la fase de cada etapa es arg(numerador) − arg(denominador) y el retardo de grupo es
   −dφ/dΩ · dΩ/dω, con dΩ/dω = (1 + T²)/(2g): todo analítico, en la interfaz, sin tocar el audio. La fase se dibuja
   envuelta en ±180° (como Pro-Q o Equilibrium); el retardo, con escala automática 0.5–1000 ms.
+- Fase lineal: las bandas fijas se juntan en un FIR simétrico de 8192 taps (16384 arriba de 60 kHz), diseñado por
+  muestreo en frecuencia (|H| de las mismas etapas SVF, IFFT, ventana Hann). Se aplica con convolución particionada
+  uniforme (overlap-save, bloques de 2048, FFT de 4096). La latencia es bloque + mitad del FIR = 6144 muestras, y se
+  informa con `pdc_delay`. Mid/Side: H = M·diag(HM, HS)·M⁻¹·diag(HL, HR), una matriz 2×2 real por bin; sin bandas
+  M/S los cruces L↔R valen 0 y no se calculan. Al cambiar la EQ se diseña el otro juego de kernels y se cruzan
+  durante un bloque (como mucho un rediseño por bloque). Detectores, solo y Δ usan la entrada retrasada lo mismo.
 - Trampas de EEL2 que ya mordieron: los nombres de variables **no distinguen mayúsculas** (`B` = `b`),
   no usar notación científica (`1e-9`), y la interfaz corre en otro hilo que el audio (por eso las funciones de
   coeficientes de la interfaz son copias `_ui` y las variables del audio llevan prefijo `a_`).

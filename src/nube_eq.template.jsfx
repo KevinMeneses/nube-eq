@@ -2,7 +2,7 @@ desc:Nube EQ - ecualizador parametrico (16 bandas, M/SC, dinamico)
 //tags: equalizer eq parametric dynamic mid-side analyzer
 //author: Kev Meneses + Claude (Claude Code)
 //license: GPL-3.0-or-later
-//version: 1.2.0
+//version: 1.3.0
 //
 // ARCHIVO GENERADO por tools/build.py a partir de src/nube_eq.template.jsfx.
 // No editar el .jsfx directamente: editar la plantilla y correr `python3 tools/build.py`.
@@ -217,6 +217,7 @@ function sync_all() local(b, bp, i, ost, oty, osl, och, newst)
   );
   calc_autogain();
   hr_rq = 1;   // picos: medir de nuevo con la EQ nueva
+  lin_dirty = 1;   // fase lineal: redisenar el FIR
   solo_b >= 0 ? ( par(solo_b, 0) != 1 ? solo_b = -1; );
   og_target = db2a(slider1 + (slider2 && !slider5 ? autocomp : 0));
 );
@@ -453,6 +454,193 @@ function set_type(b, t) local(q, ot)
   sync_all();
 );
 
+// ---------------------------------------------------------------- fase lineal (slider203 = 1)
+// Las bandas fijas (no dinamicas) se juntan en un FIR simetrico de LK taps (fase lineal, retardo LK/2) disenado por
+// muestreo en frecuencia (|H| de las mismas etapas SVF) + ventana Hann. Se aplica con convolucion particionada
+// uniforme (overlap-save, bloques de LINB muestras, FFT de 2*LINB). Latencia = LINB + LK/2 (pdc_delay, REAPER la compensa).
+// Canales: H = M * diag(HM, HS) * M^-1 * diag(HL, HR) -> matriz 2x2 real por bin (LL, LR, RL, RR); sin bandas
+// Mid/Side los cruces son 0 y no se calculan. Al cambiar la EQ se disena el otro juego de kernels y se hace un
+// crossfade de un bloque. Las bandas dinamicas siguen en fase minima, despues del FIR, con el detector retrasado.
+LBASE  = 1048576;                 // 16 * 65536 (los buffers de FFT no deben cruzar un limite de 65536)
+LDES   = LBASE;                   // diseno: hasta 16384 complejos
+LW     = LBASE + 65536;           // 8 buffers de trabajo de 8192 (FFT de 4096 complejos)
+LG     = LBASE + 2 * 65536;       // |H| por bin: HL, HR, HM, HS (4 x 8200)
+LKS    = LBASE + 3 * 65536;       // kernels: 2 juegos x 4 entradas x 8 particiones x 8192
+LFD    = LBASE + 12 * 65536;      // espectros de entrada: 2 canales x 8 particiones x 8192
+LFR    = LBASE + 14 * 65536;      // tramas de entrada (2 x 4096) y salidas (2 x 2048)
+LDL    = LBASE + 15 * 65536;      // lineas de retardo (entrada L/R y sidechain 3/4): 4 x 16384
+LTC    = LBASE + 16 * 65536;      // coeficientes de las bandas para el diseno (16 x 40)
+LDLN   = 16384;
+LCR    = LTC + 700;               // por juego: 1 si hay bandas Mid/Side (cruces L<->R)
+LINB     = 2048;
+
+function lin_kern(set, e, p) ( LKS + set * 262144 + (e * 8 + p) * 8192; );
+function lin_x(ch, s) ( LFD + (ch * 8 + s) * 8192; );
+
+function lin_mag2(p, tn) local(j, q, O, re, im, dr, di, r)   // copia de mag2 para el hilo de audio
+(
+  r = 1; j = 0;
+  loop(p[32],
+    q = p + j * 8; O = tn / q[1];
+    q[0] == 1 ? (
+      re = q[3] + q[5]; im = q[3] * O;
+      r *= (re * re + im * im) / (1 + O * O);
+    ) : (
+      dr = 1 - O * O; di = q[2] * O;
+      re = q[3] * dr + q[5]; im = q[3] * di + q[4] * O;
+      r *= (re * re + im * im) / (dr * dr + di * di + 0.000000000000000000000000000001);
+    );
+    j += 1;
+  );
+  r;
+);
+
+function lin_setup()
+(
+  LK = srate > 60000 ? 16384 : 8192;   // ~5.9 Hz por bin a 48 kHz, ~5.9 Hz a 96 kHz
+  LP = LK / LINB;
+  LD = LINB + LK / 2;
+  lin_sr = srate;
+);
+
+function lin_reset()
+(
+  memset(LFD, 0, 2 * 8 * 8192); memset(LFR, 0, 65536); memset(LDL, 0, 4 * LDLN);
+  lin_pos = 0; lin_slot = 0; lin_dlw = 0; lin_xf = 0; lin_ready = 0; lin_dirty = 1;
+);
+
+// disena los 4 kernels del juego "set" con las bandas fijas encendidas
+function lin_design(set) local(j, bp, n, tc, ch, k, f, tn, hl, hr, hm, hs, m, e, nb, g, p, i, src, c, w, kk, ms)
+(
+  // coeficientes de cada banda fija (valores objetivo, sin suavizado: el crossfade ya suaviza)
+  n = 0; ms = 0; j = 0;
+  loop(nact,
+    bp = bandmem + listmem[j] * BSZ;
+    !bp[27] ? (
+      tc = LTC + n * 40;
+      calc_coeffs(tc, bp[1], bp[2], bp[3], bp[4], bp[5]);
+      tc[39] = bp[6];
+      (bp[6] == 1 || bp[6] == 2) ? ms = 1;
+      n += 1;
+    );
+    j += 1;
+  );
+  // |H| por bin en cada dominio
+  nb = LK / 2; k = 0;
+  loop(nb + 1,
+    f = k * srate / LK;
+    tn = tan($pi * min(f, srate * 0.4999) / srate);
+    hl = hr = hm = hs = 1; j = 0;
+    loop(n,
+      tc = LTC + j * 40; ch = tc[39];
+      m = sqrt(lin_mag2(tc, tn));
+      ch == 0 ? ( hl *= m; hr *= m; ) : ch == 1 ? hm *= m : ch == 2 ? hs *= m : ch == 3 ? hl *= m : hr *= m;
+      j += 1;
+    );
+    LG[k] = hl; LG[8200 + k] = hr; LG[16400 + k] = hm; LG[24600 + k] = hs;
+    k += 1;
+  );
+  LCR[set] = ms;
+  // entradas: 0 LL = p*HL, 1 LR = q*HR, 2 RL = q*HL, 3 RR = p*HR (p = (HM+HS)/2, q = (HM-HS)/2)
+  e = 0;
+  loop(4,
+    (e == 0 || e == 3 || ms) ? (
+      k = 0;
+      loop(LK,
+        kk = k <= nb ? k : LK - k;
+        hm = LG[16400 + kk]; hs = LG[24600 + kk];
+        g = e == 0 ? (hm + hs) * 0.5 * LG[kk] : e == 3 ? (hm + hs) * 0.5 * LG[8200 + kk] :
+            e == 1 ? (hm - hs) * 0.5 * LG[8200 + kk] : (hm - hs) * 0.5 * LG[kk];
+        LDES[2 * k] = g; LDES[2 * k + 1] = 0;
+        k += 1;
+      );
+      fft_ipermute(LDES, LK); ifft(LDES, LK);
+      // kernel centrado en LK/2 con ventana Hann, partido en LP trozos de LINB, cada uno a FFT de 2*LINB
+      w = LW + 6 * 8192;
+      p = 0;
+      loop(LP,
+        memset(w, 0, 8192);
+        i = 0;
+        loop(LINB,
+          m = p * LINB + i;
+          src = (m - LK / 2 + LK) % LK;
+          c = LDES[2 * src] / LK * (0.5 - 0.5 * cos(2 * $pi * m / LK));
+          w[2 * i] = c;
+          i += 1;
+        );
+        fft(w, 2 * LINB);
+        memcpy(lin_kern(set, e, p), w, 8192);
+        p += 1;
+      );
+    );
+    e += 1;
+  );
+);
+
+// y += x * k (complejo, 2*LINB bins en el orden permutado de fft(): solo se multiplica, no hace falta reordenar)
+function lin_cmac(y, x, k) local(i, xr, xi, kr, ki)
+(
+  i = 0;
+  loop(2 * LINB,
+    xr = x[0]; xi = x[1]; kr = k[0]; ki = k[1];
+    y[0] += xr * kr - xi * ki; y[1] += xr * ki + xi * kr;
+    x += 2; k += 2; y += 2;
+  );
+);
+
+function lin_conv(set, yl, yr) local(p, s)
+(
+  memset(yl, 0, 8192); memset(yr, 0, 8192);
+  p = 0;
+  loop(LP,
+    s = (lin_slot - p + LP) % LP;
+    lin_cmac(yl, lin_x(0, s), lin_kern(set, 0, p));
+    lin_cmac(yr, lin_x(1, s), lin_kern(set, 3, p));
+    LCR[set] ? (
+      lin_cmac(yl, lin_x(1, s), lin_kern(set, 1, p));
+      lin_cmac(yr, lin_x(0, s), lin_kern(set, 2, p));
+    );
+    p += 1;
+  );
+  ifft(yl, 2 * LINB); ifft(yr, 2 * LINB);
+);
+
+// un bloque completo: espectro de la trama [anterior | nueva], convolucion, salida para el bloque siguiente
+function lin_block() local(ch, fr, x, i, t, sc)
+(
+  ch = 0;
+  loop(2,
+    fr = LFR + ch * 4096; x = lin_x(ch, lin_slot);
+    i = 0; loop(2 * LINB, x[2 * i] = fr[i]; x[2 * i + 1] = 0; i += 1; );
+    fft(x, 2 * LINB);
+    memcpy(fr, fr + LINB, LINB);
+    ch += 1;
+  );
+  sc = 1 / (2 * LINB);
+  lin_conv(lin_set, LW + 2 * 8192, LW + 3 * 8192);
+  lin_xf ? (
+    lin_conv(1 - lin_set, LW + 4 * 8192, LW + 5 * 8192);
+    i = 0;
+    loop(LINB,
+      t = (i + 0.5) / LINB;
+      LFR[8192 + i] = ((LW + 4 * 8192)[2 * (LINB + i)] * (1 - t) + (LW + 2 * 8192)[2 * (LINB + i)] * t) * sc;
+      LFR[8192 + LINB + i] = ((LW + 5 * 8192)[2 * (LINB + i)] * (1 - t) + (LW + 3 * 8192)[2 * (LINB + i)] * t) * sc;
+      i += 1;
+    );
+    lin_xf = 0;
+  ) : (
+    i = 0;
+    loop(LINB,
+      LFR[8192 + i] = (LW + 2 * 8192)[2 * (LINB + i)] * sc;
+      LFR[8192 + LINB + i] = (LW + 3 * 8192)[2 * (LINB + i)] * sc;
+      i += 1;
+    );
+  );
+  lin_slot = (lin_slot + 1) % LP;
+);
+
+lin_setup(); lin_reset(); lin_set = 0;
+
 sel = -1; solo_b = -1; drag = 0; hit_n = 0; last_lb = 0; last_rb = 0; anawp = 0; pk_out = 0;
 sm = 1 - exp(-16 / (0.025 * srate));
 cnt = 0;
@@ -470,23 +658,50 @@ sm = 1 - exp(-16 / (0.025 * srate));
 // picos para el medidor de headroom: se reinician al cambiar la EQ, al dar play o con clic en el medidor
 (hr_rq || ((play_state & 1) && !(hr_ps & 1))) ? ( hr_in = 0; hr_eq = 0; hr_rq = 0; );
 hr_ps = play_state;
+// fase lineal: cambio de modo o de frecuencia de muestreo, latencia, y rediseno del FIR (como mucho uno por bloque)
+linmode = slider203 >= 0.5;
+(linmode != lin_mode_prev || srate != lin_sr) ? (
+  lin_setup(); lin_reset();
+  lin_mode_prev = linmode;
+);
+pdc_bot_ch = 0; pdc_top_ch = 2; pdc_delay = linmode ? LD : 0;
+linmode && lin_dirty && !lin_xf ? (
+  lin_dirty = 0;
+  lin_ready ? (
+    lin_design(1 - lin_set); lin_set = 1 - lin_set; lin_xf = 1;   // crossfade del juego viejo al nuevo
+  ) : (
+    lin_design(lin_set); lin_ready = 1;
+  );
+);
 
 @sample
 inL = spl0; inR = spl1;
 (cnt -= 1) <= 0 ? ( cnt = 16; tick(); );
 
-oL = inL; oR = inR;
+linmode ? (
+  // FIR de fase lineal (bandas fijas) + entrada y sidechain retrasados lo mismo que el FIR
+  LFR[LINB + lin_pos] = inL; LFR[4096 + LINB + lin_pos] = inR;
+  oL = LFR[8192 + lin_pos]; oR = LFR[8192 + LINB + lin_pos];
+  (lin_pos += 1) >= LINB ? ( lin_block(); lin_pos = 0; );
+  LDL[lin_dlw] = inL; LDL[LDLN + lin_dlw] = inR; LDL[2 * LDLN + lin_dlw] = spl2; LDL[3 * LDLN + lin_dlw] = spl3;
+  a_r = lin_dlw - LD; a_r < 0 ? a_r += LDLN;
+  a_inL = LDL[a_r]; a_inR = LDL[LDLN + a_r]; a_s2 = LDL[2 * LDLN + a_r]; a_s3 = LDL[3 * LDLN + a_r];
+  (lin_dlw += 1) >= LDLN ? lin_dlw = 0;
+) : (
+  oL = inL; oR = inR; a_inL = inL; a_inR = inR; a_s2 = spl2; a_s3 = spl3;
+);
 a_i = 0;
 loop(nact,
   a_bp = bandmem + listmem[a_i] * BSZ;
   a_bp[27] ? (
     a_ch = a_bp[6];
-    a_x = a_bp[11] ? (spl2 + spl3) * 0.5 :
-         a_ch == 2 ? (inL - inR) * 0.5 : a_ch == 3 ? inL : a_ch == 4 ? inR : (inL + inR) * 0.5;
+    a_x = a_bp[11] ? (a_s2 + a_s3) * 0.5 :
+         a_ch == 2 ? (a_inL - a_inR) * 0.5 : a_ch == 3 ? a_inL : a_ch == 4 ? a_inR : (a_inL + a_inR) * 0.5;
     a_x = abs(svf(a_x, a_bp + 118, a_bp + 116));
     a_bp[16] = a_x > a_bp[16] ? a_x + (a_bp[16] - a_x) * a_bp[17] : a_x + (a_bp[16] - a_x) * a_bp[18];
   );
   a_ch = a_bp[6];
+  linmode && !a_bp[27] ? 0 :   // en fase lineal las bandas fijas ya estan en el FIR
   a_ch == 0 ? (
     oL = run_band(oL, a_bp + 32, a_bp + 100);
     oR = run_band(oR, a_bp + 32, a_bp + 108);
@@ -511,18 +726,18 @@ a_x = max(abs(oL), abs(oR));   a_x > hr_eq ? hr_eq = a_x;
 
 solo_b >= 0 ? (
   solo_ch == 0 ? (
-    oL = svf(inL, solop, solost); oR = svf(inR, solop, solost + 2);
+    oL = svf(a_inL, solop, solost); oR = svf(a_inR, solop, solost + 2);
   ) : solo_ch == 1 ? (
-    oL = oR = svf((inL + inR) * 0.5, solop, solost);
+    oL = oR = svf((a_inL + a_inR) * 0.5, solop, solost);
   ) : solo_ch == 2 ? (
-    oL = svf((inL - inR) * 0.5, solop, solost); oR = -oL;
+    oL = svf((a_inL - a_inR) * 0.5, solop, solost); oR = -oL;
   ) : solo_ch == 3 ? (
-    oL = oR = svf(inL, solop, solost);
+    oL = oR = svf(a_inL, solop, solost);
   ) : (
-    oL = oR = svf(inR, solop, solost + 2);
+    oL = oR = svf(a_inR, solop, solost + 2);
   );
 ) : slider5 ? (
-  oL -= inL; oR -= inR;
+  oL -= a_inL; oR -= a_inR;
 );
 
 spl0 = oL * og; spl1 = oR * og;
@@ -642,7 +857,7 @@ function total_pd(tn, side) local(j, bp, ph, gd)
   ph = 0; gd = 0; j = 0;
   loop(nact,
     bp = bandmem + listmem[j] * BSZ;
-    (side ? (bp[6] == 0 || bp[6] == 2) : bp[6] != 2) ? ( phase_gd(bp + 66, tn); ph += ph_r; gd += gd_r; );
+    (side ? (bp[6] == 0 || bp[6] == 2) : bp[6] != 2) && (slider203 < 0.5 || bp[27]) ? ( phase_gd(bp + 66, tn); ph += ph_r; gd += gd_r; );
     j += 1;
   );
   ph_r = ph; gd_r = gd;
@@ -767,6 +982,7 @@ function hint_for(id) local(z)
   id == 33 ? strcpy(#hint, "Escuchar cambios: suena SOLO lo que la EQ quita o agrega. Si ahi se oye la voz, te estas pasando.") :
   id == 34 ? strcpy(#hint, "Auto gain: compensa el volumen para comparar justo (lo mas fuerte siempre parece mejor). Usa On/Off del plugin para comparar.") :
   id == 35 ? strcpy(#hint, "Agregar banda nueva (o doble clic en la grafica donde la quieras).") :
+  id == 29 ? strcpy(#hint, "Modo de fase. Minima: sin latencia, gira la fase como un EQ analogico. Lineal: no gira la fase (golpe intacto, sirve en paralelo), con latencia; las dinamicas siguen en minima.") :
   id == 36 ? strcpy(#hint, "Picos desde el ultimo cambio o desde el play (sin Salida ni Auto gain). Si la EQ sube el pico sin que subieras nada, un filtro giro la fase. Clic = reiniciar.") :
   id == 37 ? strcpy(#hint, "Vista Volumen: cuanto sube o baja cada frecuencia (la grafica de siempre).") :
   id == 38 ? strcpy(#hint, "Vista Fase (naranja, escala a la derecha): cuanto se corre cada frecuencia. Un corte la gira mucho mas, y mas lejos, que una campana o un shelf.") :
@@ -917,6 +1133,12 @@ lb && !last_lb ? (
       _r = gfx_showmenu(#m); _r > 0 ? ( slider4 = _r - 1; slider_automate(slider4); );
   ) : hover_id == 33 ? ( slider5 = !slider5; slider_automate(slider5); )
     : hover_id == 34 ? ( slider2 = !slider2; slider_automate(slider2); sync_all(); )
+    : hover_id == 29 ? (
+      gfx_x = mouse_x; gfx_y = mouse_y;
+      sprintf(#m, "%sMinima (sin latencia)|%sLineal (%d ms de latencia, REAPER la compensa)", slider203 < 0.5 ? "!" : "", slider203 >= 0.5 ? "!" : "",
+              floor(LD / srate * 1000 + 0.5));
+      _r = gfx_showmenu(#m); _r > 0 ? ( slider203 = _r - 1; slider_automate(slider203); sync_all(); );
+  )
     : hover_id == 36 ? ( hr_rq = 1; )
     : (hover_id >= 37 && hover_id <= 39) ? ( vista = hover_id - 37; );
 );
@@ -1216,7 +1438,7 @@ vista ? (
     );
   );
   // banda seleccionada (fina, en su color), si hay mas de una
-  sel >= 0 && par(sel, 0) == 1 && nact > 1 ? (
+  sel >= 0 && par(sel, 0) == 1 && nact > 1 && (slider203 < 0.5 || (bandmem + sel * BSZ)[27]) ? (
     _bp = bandmem + sel * BSZ;
     _px = -1; _c = 0;
     loop(NCOL + 1,
@@ -1243,6 +1465,12 @@ vista ? (
     );
     _pass -= 1;
   );
+  slider203 >= 0.5 ? (
+    fnt(2); gfx_set(1.0, 0.75, 0.50, 0.9);
+    sprintf(#s, "Fase lineal: las bandas fijas no giran la fase; todo llega %d ms tarde (REAPER lo compensa). Solo giran las dinamicas.",
+            floor(LD / srate * 1000 + 0.5));
+    text_l(#s, gx + 8 * SC, gy + gh - 36 * SC, 16 * SC);
+  );
   // lectura bajo el cursor
   in_graph ? (
     _f = x2f(mx);
@@ -1252,7 +1480,7 @@ vista ? (
     fmt_f(#a, _f);
     sprintf(#s, "%s   fase %s%d grados   retardo %.2f ms", #a, _dg > 0 ? "+" : "", _dg, gd_r / srate * 1000);
     fnt(1); gfx_measurestr(#s, _tw, _th);
-    _ty = gy + (_anyside ? 24 : 4) * SC;
+    _ty = gy + (_anyside ? 50 : 30) * SC;
     gfx_set(0.04, 0.045, 0.06, 0.85); frect(gx + 6 * SC, _ty, _tw + 16 * SC, 20 * SC, 5 * SC);
     gfx_set(1.0, 0.75, 0.50, 1); text_c(#s, gx + 6 * SC, _ty, _tw + 16 * SC, 20 * SC);
   );
@@ -1260,6 +1488,7 @@ vista ? (
 hit_add(gx, gy, gw, gh, 100);
 // selector de vista (arriba al centro de la grafica)
 _bw = 70 * SC; _bh = 20 * SC; _bx = gx + gw * 0.5 - (3 * _bw + 8 * SC) * 0.5; _by = gy + 6 * SC;
+dropdown(29, _bx - 156 * SC, _by, 148 * SC, _bh, "Fase", slider203 >= 0.5 ? "Lineal" : "Minima", 1);
 button(37, _bx, _by, _bw, _bh, "Volumen", vista == 0, -1);
 button(38, _bx + _bw + 4 * SC, _by, _bw, _bh, "Fase", vista == 1, -1);
 button(39, _bx + 2 * (_bw + 4 * SC), _by, _bw, _bh, "Retardo", vista == 2, -1);

@@ -50,6 +50,12 @@ GLOBALS = [
     (6, "0<0,%d,1{-,%s}>-Cargar preset" % (len(PRESETS), ",".join(PRESETS))),
 ]
 
+# sliders que van DESPUES de las bandas: REAPER numera los parametros por orden de declaracion, asi que uno
+# nuevo al final no corre los indices de las bandas (no rompe automatizacion ni proyectos guardados)
+TAIL = [
+    (P0 + NB * NP, "0<0,1,1{Minima (sin latencia),Lineal}>-Modo de fase"),
+]
+
 TYPES = "Campana,Shelf grave,Shelf agudo,Corte grave (HPF),Corte agudo (LPF),Notch,Pasa banda"
 BAND = [
     ("0<0,2,1{Sin usar,Encendida,Apagada}>", "Estado"),
@@ -73,11 +79,12 @@ def slider_lines():
         for p, (spec, name) in enumerate(BAND):
             idx = P0 + b * NP + p
             lines.append(f"slider{idx}:{spec}-B{b + 1} {name}")
+    lines += [f"slider{i}:{d}" for i, d in TAIL]
     return lines
 
 
 def indices():
-    return [i for i, _ in GLOBALS] + [P0 + k for k in range(NB * NP)]
+    return [i for i, _ in GLOBALS] + [P0 + k for k in range(NB * NP)] + [i for i, _ in TAIL]
 
 
 def tree(idx, leaf):
