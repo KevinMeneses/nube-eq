@@ -175,8 +175,8 @@ def main():
     n = count(img, box2x(GRAPH), ORANGE)
     ok("Fase: curva naranja dibujada", n > 800, n)
     ok("Fase: botón Fase encendido", count(img, box2x((BTN["Fase"] - 20, BTN_Y - 6, BTN["Fase"] + 20, BTN_Y + 6)), BLUE) > 200)
-    ok("Fase: lectura bajo el cursor (texto naranja arriba a la izquierda)",
-       count(img, box2x((GX + 6, GYc + 2, GX + 300, GYc + 26)), lambda r, g, b: r > 235 and 170 < g < 205 and 110 < b < 150) > 40)
+    ok("Fase: lectura bajo el cursor (texto naranja bajo la fila de botones)",
+       count(img, box2x((GX + 6, GYc + 28, GX + 300, GYc + 52)), lambda r, g, b: r > 235 and 170 < g < 205 and 110 < b < 150) > 40)
     # la fase de un HPF en 30 Hz está toda en los graves: arriba de 2 kHz la curva queda en 0 (la línea del medio)
     mid = box2x((fx(3000), dy(0) - 6, fx(15000), dy(0) + 6))
     ok("Fase: arriba de 3 kHz la fase vuelve a ~0", count(img, mid, ORANGE) > 200, count(img, mid, ORANGE))
@@ -211,9 +211,43 @@ def main():
     n_gain = count(img, box2x(HR), GAIN)
     ok("Picos: al dar play vuelve a medir (HPF en 60 Hz quita la fundamental: 'Ganas headroom')", n_gain > 80, n_gain)
 
-    # 6) volver a Volumen: la curva naranja desaparece
+    # 6) fase lineal: sin bandas dinamicas no gira nada -> curva plana en 0 grados / 0 ms, y la nota de la latencia
+    cmd("lin1"); time.sleep(1.0)
+    ui.click(BTN["Fase"], BTN_Y); ui.move(fx(1000), dy(-9))
+    img = ui.shot("6_lineal_fase")
+    band0 = box2x((GX, dy(0) - 4, GX + GW, dy(0) + 4))
+    n_mid, n_all = count(img, band0, ORANGE), count(img, box2x(GRAPH), ORANGE)
+    ok("Lineal: la fase queda plana en 0 (toda la curva en la linea del medio)", n_mid > 1500 and n_all - n_mid < 300, f"{n_mid} en 0, {n_all - n_mid} fuera")
+    NOTE = lambda r, g, b: r > 200 and 140 < g < 205 and 85 < b < 150 and r - b > 80
+    ok("Lineal: nota de la latencia abajo a la izquierda", count(img, box2x((GX + 8, GYc + GH - 36, GX + 500, GYc + GH - 20)), NOTE) > 100)
+    sel = box2x((BTN["Volumen"] - 35 - 156, BTN_Y - 9, BTN["Volumen"] - 35 - 8, BTN_Y + 9))
+    ok("Lineal: el menu Fase dice 'Lineal' (texto claro en el boton)", count(img, sel, lambda r, g, b: r > 200 and g > 200 and b > 200) > 40)
+    # el menu se abre con un clic (menu nativo: se ve como ventana nueva del mismo proceso) y Esc lo cierra
+    ui.click(BTN["Volumen"] - 35 - 82, BTN_Y)
+    time.sleep(0.5)
+    X, Y = ui.pt(BTN["Volumen"] - 35 - 82, BTN_Y + 40)
+    menu_open = owner_at(X, Y) == ui.pid
+    subprocess.run(["screencapture", "-x", "-R", f"{X - 40},{Y - 60},420,120", str(OUT / "ui_7_menu_fase.png")])
+    # cerrar el menu eligiendo otra vez "Lineal" (Esc no llega al menu nativo; elegir lo mismo no cambia nada)
+    subprocess.run(["cliclick", "-w", "60", f"c:{X + 100},{Y}"], check=True); time.sleep(0.6)
+    ok("Lineal: clic en el menu Fase lo abre", menu_open)
+    ui.click(BTN["Retardo"], BTN_Y); ui.move(fx(1000), dy(-9))
+    img = ui.shot("8_lineal_retardo")
+    ok("Lineal: retardo plano (curva en una sola linea)", count(img, box2x(GRAPH), ORANGE) > 1500)
+    ok("Lineal: el menu se cerro y la vista paso a Retardo", count(img, box2x((BTN["Retardo"] - 20, BTN_Y - 6, BTN["Retardo"] + 20, BTN_Y + 6)), BLUE) > 200)
+    # natural: el HPF vuelve a girar la fase (como la analogica), nota de 4 ms y el menu dice "Natural"
+    cmd("nat"); time.sleep(1.0)
+    ui.click(BTN["Fase"], BTN_Y); ui.move(fx(1000), dy(-9))
+    img = ui.shot("8b_natural_fase")
+    n_mid, n_all = count(img, band0, ORANGE), count(img, box2x(GRAPH), ORANGE)
+    ok("Natural: el HPF gira la fase otra vez (curva fuera de la linea del 0)", n_all - n_mid > 300, f"{n_all - n_mid} fuera")
+    ok("Natural: nota de la latencia", count(img, box2x((GX + 8, GYc + GH - 36, GX + 500, GYc + GH - 20)), NOTE) > 100)
+    ok("Natural: el menu Fase dice 'Natural'", count(img, sel, lambda r, g, b: r > 200 and g > 200 and b > 200) > 40)
+    cmd("lin0"); time.sleep(1.0)
+
+    # 7) volver a Volumen: la curva naranja desaparece
     ui.click(BTN["Volumen"], BTN_Y); ui.move(fx(1000), dy(-9))
-    img = ui.shot("6_volumen")
+    img = ui.shot("9_volumen")
     ok("Volumen otra vez: sin curva de fase", count(img, box2x(GRAPH), ORANGE) < 30, count(img, box2x(GRAPH), ORANGE))
 
     cleanup()

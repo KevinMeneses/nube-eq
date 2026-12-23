@@ -10,6 +10,9 @@ local function log(...) local t = {} for i, v in ipairs({...}) do t[#t+1] = tost
 -- índice de parámetro: global g (1..6) -> g-1 ; banda b (1..16) parámetro p (0..11) -> 6 + (b-1)*12 + p
 local function G(g) return g - 1 end
 local function B(b, p) return 6 + (b - 1) * 12 + p end
+local LIN = 6 + 16 * 12   -- slider203 "Modo de fase" (va despues de las bandas): 0 minima, 1 lineal
+local LINP = {{LIN, 1}}
+local NATP = {{LIN, 2}}
 local ST, TY, FR, GA, Q, SL, CH, DR, TH, AT, RE, SRC = 0,1,2,3,4,5,6,7,8,9,10,11
 
 local function band(b, ty, f, g, q, sl, ch)
@@ -72,10 +75,45 @@ local CASES = {
   {"preset23",     "impulse.wav",   {{G(6), 23}}},
   {"preset4_s",   "sine5k.wav",    {{G(6), 4}}},
   {"sc_duck",     "sidechain4.wav", {{G(6), 5}}, 4},
+  -- fase lineal: mismas curvas que en minima, sin giro de fase (REAPER compensa la latencia en el render)
+  -- anti-cramping (Minima): bandas cerca de Nyquist
+  {"hf_bell16k_+6",   "impulse.wav",   band(1, 0, 16000, 6, 1)},
+  {"hf_bell12k_-8_q2","impulse.wav",   band(1, 0, 12000, -8, 2)},
+  {"hf_hs12k_+6",     "impulse.wav",   band(1, 2, 12000, 6, 0.707)},
+  {"hf_lpf16k_12",    "impulse.wav",   band(1, 4, 16000, 0, 0.707, 1)},
+  -- fase natural
+  {"nat_flat",        "impulse.wav",   NATP},
+  {"nat_bell1k_+6",   "impulse.wav",   cat(NATP, band(1, 0, 1000, 6, 1))},
+  {"nat_hpf100_24",   "impulse.wav",   cat(NATP, band(1, 3, 100, 0, 0.707, 3))},
+  {"nat_bell16k_+6",  "impulse.wav",   cat(NATP, band(1, 0, 16000, 6, 1))},
+  {"nat_bell12k_-8_q2","impulse.wav",  cat(NATP, band(1, 0, 12000, -8, 2))},
+  {"nat_hs12k_+6",    "impulse.wav",   cat(NATP, band(1, 2, 12000, 6, 0.707))},
+  {"nat_lpf16k_12",   "impulse.wav",   cat(NATP, band(1, 4, 16000, 0, 0.707, 1))},
+  {"nat_three_bands", "impulse.wav",   cat(NATP, band(1, 3, 80, 0, 0.707, 3), band(2, 0, 315, -5.5, 1.2), band(3, 2, 10000, 3, 0.707))},
+  {"nat_mid_bell1k_-12","impulse_L.wav", cat(NATP, band(1, 0, 1000, -12, 1, 3, 1))},
+  {"nat_side_bell1k_-12","impulse_L.wav",cat(NATP, band(1, 0, 1000, -12, 1, 3, 2))},
+  {"nat_delta_bell",  "impulse.wav",   cat(NATP, band(1, 0, 1000, 6, 1), {{G(5), 1}})},
+  {"nat_step",        "sine1k.wav",    cat(NATP, band(1, 0, 1000, 0, 1)), env = {B(1,GA), {{0, 0}, {1.0, 6}}}},
+  {"nat_dyn5k",       "sine5k.wav",    cat(NATP, band(1, 0, 5000, 0, 1.5), {{B(1,DR),-6},{B(1,TH),-30},{B(1,AT),1},{B(1,RE),80}})},
+  {"lin_flat",        "impulse.wav",   LINP},
+  {"lin_bell1k_+6",   "impulse.wav",   cat(LINP, band(1, 0, 1000, 6, 1))},
+  {"lin_bell1k_-12_q4","impulse.wav",  cat(LINP, band(1, 0, 1000, -12, 4))},
+  {"lin_hpf100_24",   "impulse.wav",   cat(LINP, band(1, 3, 100, 0, 0.707, 3))},
+  {"lin_ls200_-6",    "impulse.wav",   cat(LINP, band(1, 1, 200, -6, 0.707))},
+  {"lin_hs8k_+4",     "impulse.wav",   cat(LINP, band(1, 2, 8000, 4, 0.707))},
+  {"lin_three_bands", "impulse.wav",   cat(LINP, band(1, 3, 80, 0, 0.707, 3), band(2, 0, 315, -5.5, 1.2), band(3, 2, 10000, 3, 0.707))},
+  {"lin_mid_bell1k_-12","impulse_L.wav", cat(LINP, band(1, 0, 1000, -12, 1, 3, 1))},
+  {"lin_side_bell1k_-12","impulse_L.wav",cat(LINP, band(1, 0, 1000, -12, 1, 3, 2))},
+  {"lin_left_only_+6","impulse.wav",   cat(LINP, band(1, 0, 1000, 6, 1, 3, 3))},
+  {"lin_delta_bell",  "impulse.wav",   cat(LINP, band(1, 0, 1000, 6, 1), {{G(5), 1}})},
+  -- salto de ganancia por automatizacion (forma cuadrada) a 1.0 s: el crossfade entre kernels debe evitar el clic
+  {"lin_step",        "sine1k.wav",    cat(LINP, band(1, 0, 1000, 0, 1)), env = {B(1,GA), {{0, 0}, {1.0, 6}}}},
+  {"lin_dyn5k",       "sine5k.wav",    cat(LINP, band(1, 0, 5000, 0, 1.5), {{B(1,DR),-6},{B(1,TH),-30},{B(1,AT),1},{B(1,RE),80}})},
   {"16_bands",    "impulse.wav",   (function() local r = {} for b = 1, 16 do for _, v in ipairs(band(b, 0, 40 * 1.5 ^ b, (b % 2 == 0) and 1 or -1, 2)) do r[#r+1] = v end end return r end)()},
 }
 
 local only = os.getenv("NUBE_CASE")
+if only then local f = {} for _, c in ipairs(CASES) do if c[1] == only then f[#f + 1] = c end end CASES = f end
 
 reaper.Main_OnCommand(40859, 0) -- nueva pestaña
 reaper.GetSetProjectInfo(0, "PROJECT_SRATE", 48000, true)
@@ -100,6 +138,11 @@ for _, c in ipairs(CASES) do
     local idx, v = pv[1], pv[2]
     if idx >= 6 and LOGP[(idx - 6) % 12] then reaper.TrackFX_SetParamNormalized(tr, fx, idx, to_param(idx, v))
     else reaper.TrackFX_SetParam(tr, fx, idx, v) end
+  end
+  if c.env then   -- envolvente del parametro (valor real del slider, ej. dB), forma cuadrada = salto
+    local env = reaper.GetFXEnvelope(tr, fx, c.env[1], true)
+    for _, pt in ipairs(c.env[2]) do reaper.InsertEnvelopePoint(env, pt[1], pt[2], 1, 0, false, true) end
+    reaper.Envelope_SortPoints(env)
   end
   local np = reaper.TrackFX_GetNumParams(tr, fx)
   local file = OUT .. "/" .. name .. ".wav"
