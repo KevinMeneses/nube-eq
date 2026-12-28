@@ -270,10 +270,10 @@ def main():
     ok("Shelf: arranca en 12 dB/oct", band(1)[7] == "12 dB/oct", band(1))
     old5 = band(1)[5]
     pick(5); ui.shot("11_shelf48"); ok("Shelf: menu Pendiente -> 48 dB/oct", band(1)[7] == "48 dB/oct", band(1)[7])
-    ok("Shelf: la pendiente de los cortes no se toca", band(1)[5] == old5, band(1)[5])
     q0 = band(1)[4]; ui.drag(214, PY + 118, 214, PY + 98); ok("Shelf: el Q se mueve", band(1)[4] != q0, f"{q0} -> {band(1)[4]}")
     ui.click(778, PY + 47); ok("Shelf: Duplicar copia la pendiente", (band(2) or [""] * 8)[7] == "48 dB/oct", band(2))
     ui.click(85, PY + 15); pick(0); ok("Shelf: menu Pendiente -> 6 dB/oct", band(1)[7] == "6 dB/oct", band(1)[7])
+    ok("Shelf: la pendiente de los cortes no se toca", band(1)[5] == old5, band(1)[5])
     q0 = band(1)[4]; ui.drag(214, PY + 118, 214, PY + 98); ok("Shelf: en 6 dB/oct el Q no hace nada", band(1)[4] == q0, band(1)[4])
 
     cleanup()
