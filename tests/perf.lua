@@ -49,10 +49,19 @@ local t_nat_mov = render("perf_nat_mov", 1, function(fx)
   reaper.InsertEnvelopePoint(env, 0, -6, 0, 0, false, true); reaper.InsertEnvelopePoint(env, 60, 6, 0, 0, false, true)
   reaper.Envelope_SortPoints(env)
 end)
+-- 1.4: 16 shelfs dinamicos en Mid, con la pendiente de siempre y con 48 dB/oct (4 etapas por banda)
+local function shelfs(name, sl) return render(name, 1, function(fx)
+  for b = 1, 16 do local o = 6 + (b - 1) * 12
+    reaper.TrackFX_SetParam(tr, fx, o, 1); reaper.TrackFX_SetParam(tr, fx, o + 1, 1 + b % 2); reaper.TrackFX_SetParam(tr, fx, o + 6, 1)
+    reaper.TrackFX_SetParam(tr, fx, o + 7, -6); reaper.TrackFX_SetParam(tr, fx, o + 8, -50); reaper.TrackFX_SetParam(tr, fx, LIN + b, sl)
+    reaper.TrackFX_SetParamNormalized(tr, fx, o + 2, (b - 0.5) / 16)
+  end end) end
+local t_s12, t_s48 = shelfs("perf_shelf12", 1), shelfs("perf_shelf48", 5)
 local function pc(t) return (t - t_empty) / 60 * 100 end
 f:write(string.format("sin plugin %.2f s | minima 16 dinamicas M/S %.2f s (%.2f %% de un nucleo)\n", t_empty, t_full, pc(t_full)))
 f:write(string.format("lineal 16 fijas %.2f s (%.2f %%) | lineal 16 M/S %.2f s (%.2f %%) | lineal moviendo una banda %.2f s (%.2f %%)\n",
   t_lin, pc(t_lin), t_lin_ms, pc(t_lin_ms), t_lin_mov, pc(t_lin_mov)))
 f:write(string.format("natural 16 M/S %.2f s (%.2f %%) | natural moviendo una banda %.2f s (%.2f %%)\n", t_nat_ms, pc(t_nat_ms), t_nat_mov, pc(t_nat_mov)))
+f:write(string.format("16 shelfs dinamicos: 12 dB/oct %.2f %% | 48 dB/oct %.2f %%\n", pc(t_s12), pc(t_s48)))
 reaper.Main_SaveProjectEx(0, OUT .. "/_tmp_perf.rpp", 0); reaper.Main_openProject("noprompt:" .. OUT .. "/_tmp_perf.rpp"); reaper.Main_OnCommand(40860, 0)
 f:write("done\n"); f:close()

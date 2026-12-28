@@ -2,7 +2,7 @@ desc:Nube EQ - ecualizador parametrico (16 bandas, M/SC, dinamico)
 //tags: equalizer eq parametric dynamic mid-side analyzer
 //author: Kev Meneses + Claude (Claude Code)
 //license: GPL-3.0-or-later
-//version: 1.3.0
+//version: 1.4.0
 //
 // ARCHIVO GENERADO por tools/build.py a partir de src/nube_eq.template.jsfx.
 // No editar el .jsfx directamente: editar la plantilla y correr `python3 tools/build.py`.
@@ -66,6 +66,12 @@ function setpar(b, p, v) local(i) ( i = P0 + b * NP + p; slider_set(i, v); slide
 function has_gain(t) ( t <= 2 );
 function is_cut(t) ( t == 3 || t == 4 );
 function can_dyn(t) ( t <= 2 );
+function is_shelf(t) ( t == 1 || t == 2 );
+// pendiente: los cortes usan el parametro 5 de la banda; los shelfs, sliders aparte al final (SHP0 + banda, 12 dB/oct por
+// defecto), porque los proyectos viejos tienen guardado en el 5 un valor que en un shelf no hacia nada
+SHP0 = 204;
+function get_slope(b) ( is_shelf(par(b, 1)) ? slider(SHP0 + b) : par(b, 5) );
+function set_slope(b, v) local(i) ( i = is_shelf(par(b, 1)) ? SHP0 + b : P0 + b * NP + 5; slider_set(i, v); slider_aut(i); );
 
 // ---------------------------------------------------------------- filtros (SVF trapezoidal, Simper)
 // etapa: [ord, g, k, m0, m1, m2, a1, a2]
@@ -129,8 +135,32 @@ function ana_stage(p, ord, w0, k, m0, m1, m2, an) local(z, e, s, a1, a2, eb0, eb
 function cut1(p, w, hp, an) ( ana_stage(p, 1, w, 0, hp ? 1 : 0, 0, hp ? -1 : 1, an); );
 function cut2(p, w, q, hp, an) ( ana_stage(p, 2, w, 1 / q, hp ? 1 : 0, hp ? -1 / q : 0, hp ? -1 : 1, an); );
 
+// invierte una etapa SVF (1/H): polos y ceros cambian de lugar
+function inv_stage(p) local(m, c0, c1, r, kk)
+(
+  m = p[3]; c0 = m + p[5];
+  p[0] == 2 ? (
+    c1 = m * p[2] + p[4]; r = sqrt(c0 / m); kk = c1 / sqrt(c0 * m);
+    set_stage(p, 2, p[1] * r, kk, 1 / m, p[2] * r / c0 - kk / m, 1 / c0 - 1 / m);
+  ) : set_stage(p, 1, p[1] * c0 / m, 0, 1 / m, 0, 1 / c0 - 1 / m);
+);
+// una etapa de shelf: ceros/polos separados por a (ganancia a^2 si ord = 2, a si ord = 1), centrados en w.
+// Con los polos arriba de los ceros (agudo que sube, grave que baja) el ajuste matched puede no tener solucion cerca de
+// Nyquist y abre un hueco: ahi se disena la etapa contraria, que si la tiene, y se invierte
+// (hasta la 1.3.0 el shelf de siempre tenia ese hueco: agudo +12 dB en 12 kHz perdia 5 dB en 7.3 kHz).
+function shelf_st(p, ord, w, a, k, hi, an) local(iv)
+(
+  iv = !an && (hi ? a > 1 : a < 1);
+  iv ? a = 1 / a;
+  hi ? ( ord == 2 ? ana_stage(p, 2, w * sqrt(a), k, a * a, (1 - a) * a * k, 1 - a * a, an)
+                  : ana_stage(p, 1, w * sqrt(a), 0, a, 0, 1 - a, an); )
+     : ( ord == 2 ? ana_stage(p, 2, w / sqrt(a), k, 1, (a - 1) * k, a * a - 1, an)
+                  : ana_stage(p, 1, w / sqrt(a), 0, 1, 0, a - 1, an); );
+  iv ? inv_stage(p);
+);
+
 // escribe las etapas en dst (32 valores) y su cantidad en dst[32]; con dst[33] = 1 las deja analogicas
-function calc_coeffs(dst, ty, f, gdb, q, sl) local(amp, w, n, qr, hp, an)
+function calc_coeffs(dst, ty, f, gdb, q, sl) local(amp, w, n, qr, hp, an, a)
 (
   an = dst[33];
   f = clamp(f, 10, srate * 0.475);
@@ -139,8 +169,18 @@ function calc_coeffs(dst, ty, f, gdb, q, sl) local(amp, w, n, qr, hp, an)
   amp = 10 ^ (gdb / 40);
   n = 1;
   ty == 0 ? ana_stage(dst, 2, w, 1 / (q * amp), 1, (amp * amp - 1) / (q * amp), 0, an) :
-  ty == 1 ? ana_stage(dst, 2, w / sqrt(amp), 1 / q, 1, (amp - 1) / q, amp * amp - 1, an) :
-  ty == 2 ? ana_stage(dst, 2, w * sqrt(amp), 1 / q, amp * amp, (1 - amp) * amp / q, 1 - amp * amp, an) :
+  // shelf con otra pendiente: Butterworth de orden N (N = pendiente / 6), la ganancia repartida entre las etapas y el Q en
+  // la ultima, como en los cortes. Con 12 dB/oct es el shelf RBJ de siempre.
+  ty == 1 || ty == 2 ? (
+    hp = ty == 2; qr = q / 0.70710678;
+    a = 10 ^ (gdb / (20 * (sl == 0 ? 1 : sl == 1 ? 2 : sl == 2 ? 3 : sl == 3 ? 4 : sl == 4 ? 6 : 8)));
+    sl == 0 ? ( shelf_st(dst, 1, w, a, 0, hp, an); ) :
+    sl == 1 ? ( shelf_st(dst, 2, w, a, 1 / q, hp, an); ) :
+    sl == 2 ? ( n = 2; shelf_st(dst, 1, w, a, 0, hp, an); shelf_st(dst + 8, 2, w, a, 1 / qr, hp, an); ) :
+    sl == 3 ? ( n = 2; shelf_st(dst, 2, w, a, 1 / 0.54119610, hp, an); shelf_st(dst + 8, 2, w, a, 1 / (1.30656296 * qr), hp, an); ) :
+    sl == 4 ? ( n = 3; shelf_st(dst, 2, w, a, 1 / 0.51763809, hp, an); shelf_st(dst + 8, 2, w, a, 1 / 0.70710678, hp, an); shelf_st(dst + 16, 2, w, a, 1 / (1.93185165 * qr), hp, an); ) :
+              ( n = 4; shelf_st(dst, 2, w, a, 1 / 0.50979558, hp, an); shelf_st(dst + 8, 2, w, a, 1 / 0.60134489, hp, an); shelf_st(dst + 16, 2, w, a, 1 / 0.89997622, hp, an); shelf_st(dst + 24, 2, w, a, 1 / (2.56291545 * qr), hp, an); );
+  ) :
   ty == 5 ? ana_stage(dst, 2, w, 1 / q, 1, -1 / q, 0, an) :
   ty == 6 ? ana_stage(dst, 2, w, 1 / q, 0, 1 / q, 0, an) :
   (
@@ -253,7 +293,7 @@ function sync_all() local(b, bp, i, ost, oty, osl, och, newst)
   loop(NB,
     bp = bandmem + b * BSZ;
     ost = bp[0]; oty = bp[1]; osl = bp[5]; och = bp[6];
-    i = 0; loop(NP, bp[i] = slider(P0 + b * NP + i); i += 1; );
+    i = 0; loop(NP, bp[i] = i == 5 ? get_slope(b) : slider(P0 + b * NP + i); i += 1; );
     newst = bp[0];
     bp[27] = newst == 1 && bp[7] != 0 && can_dyn(bp[1]);
     bp[17] = exp(-1 / (max(bp[9], 0.05) * 0.001 * srate));
@@ -319,6 +359,7 @@ function band_set(b, st, ty, f, g, q, sl, ch)
 (
   setpar(b, 0, st); setpar(b, 1, ty); setpar(b, 2, f); setpar(b, 3, g); setpar(b, 4, q); setpar(b, 5, sl); setpar(b, 6, ch);
   setpar(b, 7, 0); setpar(b, 8, -30); setpar(b, 9, 5); setpar(b, 10, 120); setpar(b, 11, 0);
+  slider_set(SHP0 + b, 1); slider_aut(SHP0 + b);
 );
 function band_dyn(b, rg, thr, att, rel, src)
 ( setpar(b, 7, rg); setpar(b, 8, thr); setpar(b, 9, att); setpar(b, 10, rel); setpar(b, 11, src); );
@@ -485,6 +526,7 @@ function dup_band(src) local(b, i)
   b = free_band();
   b >= 0 ? (
     i = 0; loop(NP, setpar(b, i, par(src, i)); i += 1; );
+    slider_set(SHP0 + b, slider(SHP0 + src)); slider_aut(SHP0 + b);
     setpar(b, 2, min(20000, par(src, 2) * 1.25));
     sel = b; sync_all();
   );
@@ -1006,7 +1048,7 @@ function ctl_enabled(id) local(t)
 (
   t = sel >= 0 ? par(sel, 1) : 0;
   id == 8 ? 1 : sel < 0 ? 0 :
-  id == 2 ? has_gain(t) : id == 3 ? !(is_cut(t) && par(sel, 5) == 0) :
+  id == 2 ? has_gain(t) : id == 3 ? !((is_cut(t) || is_shelf(t)) && get_slope(sel) == 0) :
   (id >= 4 && id <= 7) ? can_dyn(t) && par(sel, 7) != 0 : 1;
 );
 function ctl_get(id)
@@ -1051,7 +1093,7 @@ function hint_for(id) local(z)
   id == 20 ? strcpy(#hint, "Encender / apagar la banda sin borrarla (tambien: doble clic sobre su punto).") :
   id == 21 ? strcpy(#hint, "Tipo de filtro: campana (sube/baja una zona), shelf (todo lo de abajo o de arriba), cortes (quita graves o agudos), notch (quita una nota/zumbido).") :
   id == 22 ? strcpy(#hint, "Canal: Estereo = todo. Centro (Mid) = lo del medio (voz, bombo, 808). Lados (Side) = ambiente y ancho. O solo Izquierda / Derecha.") :
-  id == 23 ? strcpy(#hint, "Pendiente del corte: 6 dB/oct = muy suave, 24 = normal, 48 = muy abrupto.") :
+  id == 23 ? strcpy(#hint, sel >= 0 && is_shelf(par(sel, 1)) ? "Pendiente del shelf: 12 dB/oct = la de siempre; 24 a 48 = el cambio ocurre en menos espacio (se nota mas con mucha ganancia)." : "Pendiente del corte: 6 dB/oct = muy suave, 24 = normal, 48 = muy abrupto.") :
   id == 24 ? strcpy(#hint, "Solo: escucha unicamente la zona de esta banda (en un corte, lo que estas quitando). Atajo: tecla S.") :
   id == 25 ? strcpy(#hint, "Eliminar esta banda (tambien: Alt+clic sobre el punto o la tecla delete / borrar).") :
   id == 26 ? strcpy(#hint, "Fuente de la dinamica: Interna = la misma pista. Sidechain = canales 3/4 (ej. la voz enviada al Rhodes para abrirle espacio).") :
@@ -1087,12 +1129,12 @@ function hint_for(id) local(z)
 // ---------------------------------------------------------- menus
 function menu_band(b) local(r, t, c, s, str)
 (
-  t = par(b, 1); c = par(b, 6); s = par(b, 5);
+  t = par(b, 1); c = par(b, 6); s = get_slope(b);
   #m = ">Tipo";
   i = 0; loop(7, strcat(#m, i == 6 ? "|<" : "|"); t == i ? strcat(#m, "!"); strcat(#m, type_name(i)); i += 1; );
   strcat(#m, "|>Canal");
   i = 0; loop(5, strcat(#m, i == 4 ? "|<" : "|"); c == i ? strcat(#m, "!"); strcat(#m, chan_name(i)); i += 1; );
-  strcat(#m, is_cut(t) ? "|>Pendiente" : "|>#Pendiente (solo cortes)");
+  strcat(#m, is_cut(t) || is_shelf(t) ? "|>Pendiente" : "|>#Pendiente (cortes y shelfs)");
   i = 0; loop(6, strcat(#m, i == 5 ? "|<" : "|"); s == i ? strcat(#m, "!"); strcat(#m, slope_name(i)); i += 1; );
   strcat(#m, can_dyn(t) ? (par(b, 7) != 0 ? "|!Dinamica" : "|Dinamica") : "|#Dinamica (campana o shelf)");
   strcat(#m, solo_b == b ? "|!Solo (escuchar esta zona)" : "|Solo (escuchar esta zona)");
@@ -1102,7 +1144,7 @@ function menu_band(b) local(r, t, c, s, str)
   r = gfx_showmenu(#m);
   r >= 1 && r <= 7 ? set_type(b, r - 1) :
   r >= 8 && r <= 12 ? ( setpar(b, 6, r - 8); sync_all(); ) :
-  r >= 13 && r <= 18 ? ( setpar(b, 5, r - 13); sync_all(); ) :
+  r >= 13 && r <= 18 ? ( set_slope(b, r - 13); sync_all(); ) :
   r == 19 ? ( setpar(b, 7, par(b, 7) != 0 ? 0 : -6); sync_all(); ) :
   r == 20 ? ( solo_b = solo_b == b ? -1 : b; ) :
   r == 21 ? toggle_band(b) :
@@ -1193,8 +1235,8 @@ lb && !last_lb ? (
       #m = ""; i = 0; loop(5, i ? strcat(#m, "|"); par(sel, 6) == i ? strcat(#m, "!"); strcat(#m, chan_name(i)); i += 1; );
       gfx_x = mouse_x; gfx_y = mouse_y; _r = gfx_showmenu(#m); _r > 0 ? ( setpar(sel, 6, _r - 1); sync_all(); );
   ) : hover_id == 23 ? (
-      #m = ""; i = 0; loop(6, i ? strcat(#m, "|"); par(sel, 5) == i ? strcat(#m, "!"); strcat(#m, slope_name(i)); i += 1; );
-      gfx_x = mouse_x; gfx_y = mouse_y; _r = gfx_showmenu(#m); _r > 0 ? ( setpar(sel, 5, _r - 1); sync_all(); );
+      #m = ""; i = 0; loop(6, i ? strcat(#m, "|"); get_slope(sel) == i ? strcat(#m, "!"); strcat(#m, slope_name(i)); i += 1; );
+      gfx_x = mouse_x; gfx_y = mouse_y; _r = gfx_showmenu(#m); _r > 0 ? ( set_slope(sel, _r - 1); sync_all(); );
   ) : hover_id == 24 ? ( solo_b = solo_b == sel ? -1 : sel; )
     : hover_id == 25 ? del_band(sel)
     : hover_id == 26 ? (
@@ -1613,7 +1655,7 @@ loop(NB,
   node_xy(_b);
   fmt_f(#a, par(_b, 2));
   _t = par(_b, 1);
-  has_gain(_t) ? ( fmt_db(#c, par(_b, 3)); sprintf(#s, "%d  %s   %s   %s   Q %.2f", _b + 1, type_name(_t), #a, #c, par(_b, 4)); )
+  has_gain(_t) ? ( fmt_db(#c, par(_b, 3)); sprintf(#s, "%d  %s   %s   %s   Q %.2f", _b + 1, type_name(_t), #a, #c, par(_b, 4)); is_shelf(_t) ? ( strcat(#s, "   "); strcat(#s, slope_name(get_slope(_b))); ); )
   : is_cut(_t) ? sprintf(#s, "%d  %s   %s   %s", _b + 1, type_name(_t), #a, slope_name(par(_b, 5)))
   : sprintf(#s, "%d  %s   %s   Q %.2f", _b + 1, type_name(_t), #a, par(_b, 4));
   fnt(1); gfx_measurestr(#s, _tw, _th);
@@ -1656,7 +1698,7 @@ sel >= 0 ? (
   button(20, _x, _y, 84 * SC, _h, par(sel, 0) == 1 ? "Encendida" : "Apagada", par(sel, 0) == 1, sel); _x += 92 * SC;
   dropdown(21, _x, _y, 200 * SC, _h, "Tipo", type_name(_t), 1); _x += 208 * SC;
   dropdown(22, _x, _y, 180 * SC, _h, "Canal", chan_name(par(sel, 6)), 1); _x += 188 * SC;
-  is_cut(_t) ? ( dropdown(23, _x, _y, 160 * SC, _h, "Pendiente", slope_name(par(sel, 5)), 1); _x += 168 * SC; );
+  is_cut(_t) || is_shelf(_t) ? ( dropdown(23, _x, _y, 160 * SC, _h, "Pendiente", slope_name(get_slope(sel)), 1); _x += 168 * SC; );
   button(24, _x, _y, 60 * SC, _h, "Solo", solo_b == sel, -1); _x += 68 * SC;
   button(28, _x, _y, 80 * SC, _h, "Duplicar", 0, -1); _x += 88 * SC;
   button(25, _x, _y, 76 * SC, _h, "Eliminar", 0, -1);

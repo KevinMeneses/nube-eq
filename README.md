@@ -6,7 +6,7 @@ A free parametric equalizer for [REAPER](https://www.reaper.fm), written as a JS
 
 ![Nube EQ](docs/captura.png)
 
-16 bands, 7 filter types, 6–48 dB/oct slopes, per-band channel (stereo / mid / side / L / R), dynamic bands with external sidechain, solo, delta listen, auto gain, live analyzer with explained frequency zones, phase and group-delay views, a peak/headroom meter (input vs after the EQ), and presets. Minimum phase, zero latency, ~0.3 % CPU in the worst case.
+16 bands, 7 filter types, 6–48 dB/oct slopes for cuts and shelves, per-band channel (stereo / mid / side / L / R), dynamic bands with external sidechain, solo, delta listen, auto gain, live analyzer with explained frequency zones, phase and group-delay views, a peak/headroom meter (input vs after the EQ), and presets. Minimum phase, zero latency, ~0.3 % CPU in the worst case.
 
 **Install** — with [ReaPack](https://reapack.com): *Extensions → ReaPack → Import repositories*, paste
 `https://github.com/KevinMeneses/nube-plugins/raw/main/index.xml`, then install **Nube EQ**. Or copy `nube_eq.jsfx`
@@ -28,6 +28,13 @@ Ecualizador paramétrico para REAPER (JSFX, macOS/Windows/Linux), pensado para m
 - **Hasta 16 bandas**, se agregan y quitan cuando quieras.
 - **7 tipos**: campana, shelf grave, shelf agudo, corte grave (HPF), corte agudo (LPF), notch y pasa banda.
 - **Pendientes de corte** de 6, 12, 18, 24, 36 y 48 dB/oct (Butterworth; el Q de un corte es su resonancia).
+- **Pendiente de los shelfs** (1.4): 6, 12, 18, 24, 36 o 48 dB/oct; 12 es el shelf de siempre y viene por defecto. Con más
+  pendiente el cambio ocurre en menos espacio (se nota sobre todo con mucha ganancia: con 3 dB, 24 y 48 se parecen). Un Q
+  de 0.71 no rebota; más alto deja un rebote en los bordes. En 6 dB/oct el Q no hace nada. Funciona en los tres modos de
+  fase y con la dinámica. Se guarda en 16 sliders nuevos al final (204–219), sin mover los anteriores.
+- **Shelfs cerca del tope de agudos** (1.4): hasta la 1.3 un shelf agudo que subía mucho (o uno grave que bajaba, muy
+  arriba) abría un hueco en fase Mínima: agudo +12 dB en 12 kHz perdía 5 dB en 7.3 kHz. Ahora sigue a la curva analógica
+  (±0.4 dB). Un proyecto viejo con esos ajustes extremos suena distinto; con ajustes normales cambia hasta 0.03 dB.
 - **Canal por banda**: Estéreo, Centro (Mid), Lados (Side), Izquierda o Derecha. Así se "separan zonas":
   por ejemplo, bajar 1.5 kHz solo en el centro de un Rhodes y dejar los lados abiertos.
 - **Bandas dinámicas**: la banda solo actúa cuando esa zona suena fuerte (de-esser, caja que aparece a ratos).
@@ -125,7 +132,7 @@ Para guardar los tuyos usa el botón **+** de la ventana del FX (presets normale
 ## Estructura
 
 - `src/nube_eq.template.jsfx`: el código (DSP + interfaz). **Editar aquí.**
-- `tools/build.py`: genera `nube_eq.jsfx` (declara los 198 sliders y el acceso por índice).
+- `tools/build.py`: genera `nube_eq.jsfx` (declara los 215 sliders y el acceso por índice).
 - `tests/`: pruebas que corren dentro de REAPER.
   - `tests/run.sh`: arma el plugin, renderiza los casos en una instancia **propia** de REAPER (`tests/reaper_propio.sh`,
     `-newinst`: no toca un REAPER abierto) y compara contra la teoría (filtros RBJ/Butterworth de scipy, ±0.2 dB):
@@ -147,8 +154,11 @@ Para guardar los tuyos usa el botón **+** de la ventana del FX (presets normale
     doble clic en un botón no agrega banda, "Pierdes headroom" con el HPF en 30 Hz, clic reinicia los picos,
     play vuelve a medir ("Ganas headroom" con el HPF en 60 Hz, que ya quita la fundamental del kick), y en fase
     lineal: fase y retardo planos, la nota de la latencia, y que el menú *Fase* abra y diga "Lineal".
-  - `tests/perf.lua`: mide la CPU en el peor caso de cada modo.
-    `tests/ui_fase_test.py` también prueba Natural: el HPF vuelve a girar la fase, nota de 4 ms, menú "Natural".
+  - `tests/shelf.sh`: pendientes de shelf (20 renders cortos): curvas en los tres modos de fase, sin el hueco de la 1.3.0,
+    dinámica, rampa de ganancia sin clics, guardar y reabrir, y un proyecto de la 1.3.0 (sin ajustes extremos) idéntico.
+  - `tests/perf.lua`: mide la CPU en el peor caso de cada modo. 16 shelfs dinámicos: 5.9 % de un núcleo con 12 dB/oct,
+    11.9 % con 48.
+    `tests/ui_fase_test.py` también prueba Natural: el HPF vuelve a girar la fase, nota de 4 ms, menú "Natural"; y la pendiente de los shelfs: menú, Q y Duplicar.
   - `tests/ui.py` + `tests/ui_dump.lua` + `tests/scroll.swift`: para probar la interfaz con el mouse
     (`cliclick`; la rueda con `swift tests/scroll.swift N`). `ui_dump.lua` lee el estado real de las bandas.
     Probado: doble clic para agregar, arrastrar puntos, rueda (Q y perillas), menús y submenús, presets,

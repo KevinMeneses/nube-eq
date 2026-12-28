@@ -2,7 +2,7 @@ desc:Nube EQ - ecualizador parametrico (16 bandas, M/SC, dinamico)
 //tags: equalizer eq parametric dynamic mid-side analyzer
 //author: Kev Meneses + Claude (Claude Code)
 //license: GPL-3.0-or-later
-//version: 1.3.0
+//version: 1.4.0
 //
 // ARCHIVO GENERADO por tools/build.py a partir de src/nube_eq.template.jsfx.
 // No editar el .jsfx directamente: editar la plantilla y correr `python3 tools/build.py`.
@@ -206,6 +206,22 @@ slider200:5<0.1,100,0.1:log=5>-B16 Dinamica ataque (ms)
 slider201:120<5,1000,1:log=100>-B16 Dinamica release (ms)
 slider202:0<0,1,1{Interna,Sidechain 3/4}>-B16 Dinamica fuente
 slider203:0<0,2,1{Minima (sin latencia),Lineal,Natural}>-Modo de fase
+slider204:1<0,5,1{6 dB/oct,12 dB/oct,18 dB/oct,24 dB/oct,36 dB/oct,48 dB/oct}>-B1 Pendiente shelf
+slider205:1<0,5,1{6 dB/oct,12 dB/oct,18 dB/oct,24 dB/oct,36 dB/oct,48 dB/oct}>-B2 Pendiente shelf
+slider206:1<0,5,1{6 dB/oct,12 dB/oct,18 dB/oct,24 dB/oct,36 dB/oct,48 dB/oct}>-B3 Pendiente shelf
+slider207:1<0,5,1{6 dB/oct,12 dB/oct,18 dB/oct,24 dB/oct,36 dB/oct,48 dB/oct}>-B4 Pendiente shelf
+slider208:1<0,5,1{6 dB/oct,12 dB/oct,18 dB/oct,24 dB/oct,36 dB/oct,48 dB/oct}>-B5 Pendiente shelf
+slider209:1<0,5,1{6 dB/oct,12 dB/oct,18 dB/oct,24 dB/oct,36 dB/oct,48 dB/oct}>-B6 Pendiente shelf
+slider210:1<0,5,1{6 dB/oct,12 dB/oct,18 dB/oct,24 dB/oct,36 dB/oct,48 dB/oct}>-B7 Pendiente shelf
+slider211:1<0,5,1{6 dB/oct,12 dB/oct,18 dB/oct,24 dB/oct,36 dB/oct,48 dB/oct}>-B8 Pendiente shelf
+slider212:1<0,5,1{6 dB/oct,12 dB/oct,18 dB/oct,24 dB/oct,36 dB/oct,48 dB/oct}>-B9 Pendiente shelf
+slider213:1<0,5,1{6 dB/oct,12 dB/oct,18 dB/oct,24 dB/oct,36 dB/oct,48 dB/oct}>-B10 Pendiente shelf
+slider214:1<0,5,1{6 dB/oct,12 dB/oct,18 dB/oct,24 dB/oct,36 dB/oct,48 dB/oct}>-B11 Pendiente shelf
+slider215:1<0,5,1{6 dB/oct,12 dB/oct,18 dB/oct,24 dB/oct,36 dB/oct,48 dB/oct}>-B12 Pendiente shelf
+slider216:1<0,5,1{6 dB/oct,12 dB/oct,18 dB/oct,24 dB/oct,36 dB/oct,48 dB/oct}>-B13 Pendiente shelf
+slider217:1<0,5,1{6 dB/oct,12 dB/oct,18 dB/oct,24 dB/oct,36 dB/oct,48 dB/oct}>-B14 Pendiente shelf
+slider218:1<0,5,1{6 dB/oct,12 dB/oct,18 dB/oct,24 dB/oct,36 dB/oct,48 dB/oct}>-B15 Pendiente shelf
+slider219:1<0,5,1{6 dB/oct,12 dB/oct,18 dB/oct,24 dB/oct,36 dB/oct,48 dB/oct}>-B16 Pendiente shelf
 
 in_pin:Entrada oL
 in_pin:Entrada oR
@@ -255,10 +271,10 @@ function r10(x) ( floor(x * 10 + 0.5) / 10 );
 function r100(x) ( floor(x * 100 + 0.5) / 100 );
 
 function slider_set(i, v) (
-  (i < 104 ? ((i < 54 ? ((i < 29 ? ((i < 17 ? ((i < 11 ? ((i < 4 ? ((i < 2 ? (slider1 = v) : ((i < 3 ? (slider2 = v) : (slider3 = v))))) : ((i < 5 ? (slider4 = v) : ((i < 6 ? (slider5 = v) : (slider6 = v))))))) : ((i < 14 ? ((i < 12 ? (slider11 = v) : ((i < 13 ? (slider12 = v) : (slider13 = v))))) : ((i < 15 ? (slider14 = v) : ((i < 16 ? (slider15 = v) : (slider16 = v))))))))) : ((i < 23 ? ((i < 20 ? ((i < 18 ? (slider17 = v) : ((i < 19 ? (slider18 = v) : (slider19 = v))))) : ((i < 21 ? (slider20 = v) : ((i < 22 ? (slider21 = v) : (slider22 = v))))))) : ((i < 26 ? ((i < 24 ? (slider23 = v) : ((i < 25 ? (slider24 = v) : (slider25 = v))))) : ((i < 27 ? (slider26 = v) : ((i < 28 ? (slider27 = v) : (slider28 = v))))))))))) : ((i < 41 ? ((i < 35 ? ((i < 32 ? ((i < 30 ? (slider29 = v) : ((i < 31 ? (slider30 = v) : (slider31 = v))))) : ((i < 33 ? (slider32 = v) : ((i < 34 ? (slider33 = v) : (slider34 = v))))))) : ((i < 38 ? ((i < 36 ? (slider35 = v) : ((i < 37 ? (slider36 = v) : (slider37 = v))))) : ((i < 39 ? (slider38 = v) : ((i < 40 ? (slider39 = v) : (slider40 = v))))))))) : ((i < 47 ? ((i < 44 ? ((i < 42 ? (slider41 = v) : ((i < 43 ? (slider42 = v) : (slider43 = v))))) : ((i < 45 ? (slider44 = v) : ((i < 46 ? (slider45 = v) : (slider46 = v))))))) : ((i < 50 ? ((i < 48 ? (slider47 = v) : ((i < 49 ? (slider48 = v) : (slider49 = v))))) : ((i < 52 ? ((i < 51 ? (slider50 = v) : (slider51 = v))) : ((i < 53 ? (slider52 = v) : (slider53 = v))))))))))))) : ((i < 79 ? ((i < 66 ? ((i < 60 ? ((i < 57 ? ((i < 55 ? (slider54 = v) : ((i < 56 ? (slider55 = v) : (slider56 = v))))) : ((i < 58 ? (slider57 = v) : ((i < 59 ? (slider58 = v) : (slider59 = v))))))) : ((i < 63 ? ((i < 61 ? (slider60 = v) : ((i < 62 ? (slider61 = v) : (slider62 = v))))) : ((i < 64 ? (slider63 = v) : ((i < 65 ? (slider64 = v) : (slider65 = v))))))))) : ((i < 72 ? ((i < 69 ? ((i < 67 ? (slider66 = v) : ((i < 68 ? (slider67 = v) : (slider68 = v))))) : ((i < 70 ? (slider69 = v) : ((i < 71 ? (slider70 = v) : (slider71 = v))))))) : ((i < 75 ? ((i < 73 ? (slider72 = v) : ((i < 74 ? (slider73 = v) : (slider74 = v))))) : ((i < 77 ? ((i < 76 ? (slider75 = v) : (slider76 = v))) : ((i < 78 ? (slider77 = v) : (slider78 = v))))))))))) : ((i < 91 ? ((i < 85 ? ((i < 82 ? ((i < 80 ? (slider79 = v) : ((i < 81 ? (slider80 = v) : (slider81 = v))))) : ((i < 83 ? (slider82 = v) : ((i < 84 ? (slider83 = v) : (slider84 = v))))))) : ((i < 88 ? ((i < 86 ? (slider85 = v) : ((i < 87 ? (slider86 = v) : (slider87 = v))))) : ((i < 89 ? (slider88 = v) : ((i < 90 ? (slider89 = v) : (slider90 = v))))))))) : ((i < 97 ? ((i < 94 ? ((i < 92 ? (slider91 = v) : ((i < 93 ? (slider92 = v) : (slider93 = v))))) : ((i < 95 ? (slider94 = v) : ((i < 96 ? (slider95 = v) : (slider96 = v))))))) : ((i < 100 ? ((i < 98 ? (slider97 = v) : ((i < 99 ? (slider98 = v) : (slider99 = v))))) : ((i < 102 ? ((i < 101 ? (slider100 = v) : (slider101 = v))) : ((i < 103 ? (slider102 = v) : (slider103 = v))))))))))))))) : ((i < 154 ? ((i < 129 ? ((i < 116 ? ((i < 110 ? ((i < 107 ? ((i < 105 ? (slider104 = v) : ((i < 106 ? (slider105 = v) : (slider106 = v))))) : ((i < 108 ? (slider107 = v) : ((i < 109 ? (slider108 = v) : (slider109 = v))))))) : ((i < 113 ? ((i < 111 ? (slider110 = v) : ((i < 112 ? (slider111 = v) : (slider112 = v))))) : ((i < 114 ? (slider113 = v) : ((i < 115 ? (slider114 = v) : (slider115 = v))))))))) : ((i < 122 ? ((i < 119 ? ((i < 117 ? (slider116 = v) : ((i < 118 ? (slider117 = v) : (slider118 = v))))) : ((i < 120 ? (slider119 = v) : ((i < 121 ? (slider120 = v) : (slider121 = v))))))) : ((i < 125 ? ((i < 123 ? (slider122 = v) : ((i < 124 ? (slider123 = v) : (slider124 = v))))) : ((i < 127 ? ((i < 126 ? (slider125 = v) : (slider126 = v))) : ((i < 128 ? (slider127 = v) : (slider128 = v))))))))))) : ((i < 141 ? ((i < 135 ? ((i < 132 ? ((i < 130 ? (slider129 = v) : ((i < 131 ? (slider130 = v) : (slider131 = v))))) : ((i < 133 ? (slider132 = v) : ((i < 134 ? (slider133 = v) : (slider134 = v))))))) : ((i < 138 ? ((i < 136 ? (slider135 = v) : ((i < 137 ? (slider136 = v) : (slider137 = v))))) : ((i < 139 ? (slider138 = v) : ((i < 140 ? (slider139 = v) : (slider140 = v))))))))) : ((i < 147 ? ((i < 144 ? ((i < 142 ? (slider141 = v) : ((i < 143 ? (slider142 = v) : (slider143 = v))))) : ((i < 145 ? (slider144 = v) : ((i < 146 ? (slider145 = v) : (slider146 = v))))))) : ((i < 150 ? ((i < 148 ? (slider147 = v) : ((i < 149 ? (slider148 = v) : (slider149 = v))))) : ((i < 152 ? ((i < 151 ? (slider150 = v) : (slider151 = v))) : ((i < 153 ? (slider152 = v) : (slider153 = v))))))))))))) : ((i < 179 ? ((i < 166 ? ((i < 160 ? ((i < 157 ? ((i < 155 ? (slider154 = v) : ((i < 156 ? (slider155 = v) : (slider156 = v))))) : ((i < 158 ? (slider157 = v) : ((i < 159 ? (slider158 = v) : (slider159 = v))))))) : ((i < 163 ? ((i < 161 ? (slider160 = v) : ((i < 162 ? (slider161 = v) : (slider162 = v))))) : ((i < 164 ? (slider163 = v) : ((i < 165 ? (slider164 = v) : (slider165 = v))))))))) : ((i < 172 ? ((i < 169 ? ((i < 167 ? (slider166 = v) : ((i < 168 ? (slider167 = v) : (slider168 = v))))) : ((i < 170 ? (slider169 = v) : ((i < 171 ? (slider170 = v) : (slider171 = v))))))) : ((i < 175 ? ((i < 173 ? (slider172 = v) : ((i < 174 ? (slider173 = v) : (slider174 = v))))) : ((i < 177 ? ((i < 176 ? (slider175 = v) : (slider176 = v))) : ((i < 178 ? (slider177 = v) : (slider178 = v))))))))))) : ((i < 191 ? ((i < 185 ? ((i < 182 ? ((i < 180 ? (slider179 = v) : ((i < 181 ? (slider180 = v) : (slider181 = v))))) : ((i < 183 ? (slider182 = v) : ((i < 184 ? (slider183 = v) : (slider184 = v))))))) : ((i < 188 ? ((i < 186 ? (slider185 = v) : ((i < 187 ? (slider186 = v) : (slider187 = v))))) : ((i < 189 ? (slider188 = v) : ((i < 190 ? (slider189 = v) : (slider190 = v))))))))) : ((i < 197 ? ((i < 194 ? ((i < 192 ? (slider191 = v) : ((i < 193 ? (slider192 = v) : (slider193 = v))))) : ((i < 195 ? (slider194 = v) : ((i < 196 ? (slider195 = v) : (slider196 = v))))))) : ((i < 200 ? ((i < 198 ? (slider197 = v) : ((i < 199 ? (slider198 = v) : (slider199 = v))))) : ((i < 202 ? ((i < 201 ? (slider200 = v) : (slider201 = v))) : ((i < 203 ? (slider202 = v) : (slider203 = v))))))))))))))));
+  (i < 112 ? ((i < 58 ? ((i < 31 ? ((i < 18 ? ((i < 11 ? ((i < 4 ? ((i < 2 ? (slider1 = v) : ((i < 3 ? (slider2 = v) : (slider3 = v))))) : ((i < 5 ? (slider4 = v) : ((i < 6 ? (slider5 = v) : (slider6 = v))))))) : ((i < 14 ? ((i < 12 ? (slider11 = v) : ((i < 13 ? (slider12 = v) : (slider13 = v))))) : ((i < 16 ? ((i < 15 ? (slider14 = v) : (slider15 = v))) : ((i < 17 ? (slider16 = v) : (slider17 = v))))))))) : ((i < 24 ? ((i < 21 ? ((i < 19 ? (slider18 = v) : ((i < 20 ? (slider19 = v) : (slider20 = v))))) : ((i < 22 ? (slider21 = v) : ((i < 23 ? (slider22 = v) : (slider23 = v))))))) : ((i < 27 ? ((i < 25 ? (slider24 = v) : ((i < 26 ? (slider25 = v) : (slider26 = v))))) : ((i < 29 ? ((i < 28 ? (slider27 = v) : (slider28 = v))) : ((i < 30 ? (slider29 = v) : (slider30 = v))))))))))) : ((i < 44 ? ((i < 37 ? ((i < 34 ? ((i < 32 ? (slider31 = v) : ((i < 33 ? (slider32 = v) : (slider33 = v))))) : ((i < 35 ? (slider34 = v) : ((i < 36 ? (slider35 = v) : (slider36 = v))))))) : ((i < 40 ? ((i < 38 ? (slider37 = v) : ((i < 39 ? (slider38 = v) : (slider39 = v))))) : ((i < 42 ? ((i < 41 ? (slider40 = v) : (slider41 = v))) : ((i < 43 ? (slider42 = v) : (slider43 = v))))))))) : ((i < 51 ? ((i < 47 ? ((i < 45 ? (slider44 = v) : ((i < 46 ? (slider45 = v) : (slider46 = v))))) : ((i < 49 ? ((i < 48 ? (slider47 = v) : (slider48 = v))) : ((i < 50 ? (slider49 = v) : (slider50 = v))))))) : ((i < 54 ? ((i < 52 ? (slider51 = v) : ((i < 53 ? (slider52 = v) : (slider53 = v))))) : ((i < 56 ? ((i < 55 ? (slider54 = v) : (slider55 = v))) : ((i < 57 ? (slider56 = v) : (slider57 = v))))))))))))) : ((i < 85 ? ((i < 71 ? ((i < 64 ? ((i < 61 ? ((i < 59 ? (slider58 = v) : ((i < 60 ? (slider59 = v) : (slider60 = v))))) : ((i < 62 ? (slider61 = v) : ((i < 63 ? (slider62 = v) : (slider63 = v))))))) : ((i < 67 ? ((i < 65 ? (slider64 = v) : ((i < 66 ? (slider65 = v) : (slider66 = v))))) : ((i < 69 ? ((i < 68 ? (slider67 = v) : (slider68 = v))) : ((i < 70 ? (slider69 = v) : (slider70 = v))))))))) : ((i < 78 ? ((i < 74 ? ((i < 72 ? (slider71 = v) : ((i < 73 ? (slider72 = v) : (slider73 = v))))) : ((i < 76 ? ((i < 75 ? (slider74 = v) : (slider75 = v))) : ((i < 77 ? (slider76 = v) : (slider77 = v))))))) : ((i < 81 ? ((i < 79 ? (slider78 = v) : ((i < 80 ? (slider79 = v) : (slider80 = v))))) : ((i < 83 ? ((i < 82 ? (slider81 = v) : (slider82 = v))) : ((i < 84 ? (slider83 = v) : (slider84 = v))))))))))) : ((i < 98 ? ((i < 91 ? ((i < 88 ? ((i < 86 ? (slider85 = v) : ((i < 87 ? (slider86 = v) : (slider87 = v))))) : ((i < 89 ? (slider88 = v) : ((i < 90 ? (slider89 = v) : (slider90 = v))))))) : ((i < 94 ? ((i < 92 ? (slider91 = v) : ((i < 93 ? (slider92 = v) : (slider93 = v))))) : ((i < 96 ? ((i < 95 ? (slider94 = v) : (slider95 = v))) : ((i < 97 ? (slider96 = v) : (slider97 = v))))))))) : ((i < 105 ? ((i < 101 ? ((i < 99 ? (slider98 = v) : ((i < 100 ? (slider99 = v) : (slider100 = v))))) : ((i < 103 ? ((i < 102 ? (slider101 = v) : (slider102 = v))) : ((i < 104 ? (slider103 = v) : (slider104 = v))))))) : ((i < 108 ? ((i < 106 ? (slider105 = v) : ((i < 107 ? (slider106 = v) : (slider107 = v))))) : ((i < 110 ? ((i < 109 ? (slider108 = v) : (slider109 = v))) : ((i < 111 ? (slider110 = v) : (slider111 = v))))))))))))))) : ((i < 166 ? ((i < 139 ? ((i < 125 ? ((i < 118 ? ((i < 115 ? ((i < 113 ? (slider112 = v) : ((i < 114 ? (slider113 = v) : (slider114 = v))))) : ((i < 116 ? (slider115 = v) : ((i < 117 ? (slider116 = v) : (slider117 = v))))))) : ((i < 121 ? ((i < 119 ? (slider118 = v) : ((i < 120 ? (slider119 = v) : (slider120 = v))))) : ((i < 123 ? ((i < 122 ? (slider121 = v) : (slider122 = v))) : ((i < 124 ? (slider123 = v) : (slider124 = v))))))))) : ((i < 132 ? ((i < 128 ? ((i < 126 ? (slider125 = v) : ((i < 127 ? (slider126 = v) : (slider127 = v))))) : ((i < 130 ? ((i < 129 ? (slider128 = v) : (slider129 = v))) : ((i < 131 ? (slider130 = v) : (slider131 = v))))))) : ((i < 135 ? ((i < 133 ? (slider132 = v) : ((i < 134 ? (slider133 = v) : (slider134 = v))))) : ((i < 137 ? ((i < 136 ? (slider135 = v) : (slider136 = v))) : ((i < 138 ? (slider137 = v) : (slider138 = v))))))))))) : ((i < 152 ? ((i < 145 ? ((i < 142 ? ((i < 140 ? (slider139 = v) : ((i < 141 ? (slider140 = v) : (slider141 = v))))) : ((i < 143 ? (slider142 = v) : ((i < 144 ? (slider143 = v) : (slider144 = v))))))) : ((i < 148 ? ((i < 146 ? (slider145 = v) : ((i < 147 ? (slider146 = v) : (slider147 = v))))) : ((i < 150 ? ((i < 149 ? (slider148 = v) : (slider149 = v))) : ((i < 151 ? (slider150 = v) : (slider151 = v))))))))) : ((i < 159 ? ((i < 155 ? ((i < 153 ? (slider152 = v) : ((i < 154 ? (slider153 = v) : (slider154 = v))))) : ((i < 157 ? ((i < 156 ? (slider155 = v) : (slider156 = v))) : ((i < 158 ? (slider157 = v) : (slider158 = v))))))) : ((i < 162 ? ((i < 160 ? (slider159 = v) : ((i < 161 ? (slider160 = v) : (slider161 = v))))) : ((i < 164 ? ((i < 163 ? (slider162 = v) : (slider163 = v))) : ((i < 165 ? (slider164 = v) : (slider165 = v))))))))))))) : ((i < 193 ? ((i < 179 ? ((i < 172 ? ((i < 169 ? ((i < 167 ? (slider166 = v) : ((i < 168 ? (slider167 = v) : (slider168 = v))))) : ((i < 170 ? (slider169 = v) : ((i < 171 ? (slider170 = v) : (slider171 = v))))))) : ((i < 175 ? ((i < 173 ? (slider172 = v) : ((i < 174 ? (slider173 = v) : (slider174 = v))))) : ((i < 177 ? ((i < 176 ? (slider175 = v) : (slider176 = v))) : ((i < 178 ? (slider177 = v) : (slider178 = v))))))))) : ((i < 186 ? ((i < 182 ? ((i < 180 ? (slider179 = v) : ((i < 181 ? (slider180 = v) : (slider181 = v))))) : ((i < 184 ? ((i < 183 ? (slider182 = v) : (slider183 = v))) : ((i < 185 ? (slider184 = v) : (slider185 = v))))))) : ((i < 189 ? ((i < 187 ? (slider186 = v) : ((i < 188 ? (slider187 = v) : (slider188 = v))))) : ((i < 191 ? ((i < 190 ? (slider189 = v) : (slider190 = v))) : ((i < 192 ? (slider191 = v) : (slider192 = v))))))))))) : ((i < 206 ? ((i < 199 ? ((i < 196 ? ((i < 194 ? (slider193 = v) : ((i < 195 ? (slider194 = v) : (slider195 = v))))) : ((i < 197 ? (slider196 = v) : ((i < 198 ? (slider197 = v) : (slider198 = v))))))) : ((i < 202 ? ((i < 200 ? (slider199 = v) : ((i < 201 ? (slider200 = v) : (slider201 = v))))) : ((i < 204 ? ((i < 203 ? (slider202 = v) : (slider203 = v))) : ((i < 205 ? (slider204 = v) : (slider205 = v))))))))) : ((i < 213 ? ((i < 209 ? ((i < 207 ? (slider206 = v) : ((i < 208 ? (slider207 = v) : (slider208 = v))))) : ((i < 211 ? ((i < 210 ? (slider209 = v) : (slider210 = v))) : ((i < 212 ? (slider211 = v) : (slider212 = v))))))) : ((i < 216 ? ((i < 214 ? (slider213 = v) : ((i < 215 ? (slider214 = v) : (slider215 = v))))) : ((i < 218 ? ((i < 217 ? (slider216 = v) : (slider217 = v))) : ((i < 219 ? (slider218 = v) : (slider219 = v))))))))))))))));
 );
 function slider_aut(i) (
-  (i < 104 ? ((i < 54 ? ((i < 29 ? ((i < 17 ? ((i < 11 ? ((i < 4 ? ((i < 2 ? (slider_automate(slider1)) : ((i < 3 ? (slider_automate(slider2)) : (slider_automate(slider3)))))) : ((i < 5 ? (slider_automate(slider4)) : ((i < 6 ? (slider_automate(slider5)) : (slider_automate(slider6)))))))) : ((i < 14 ? ((i < 12 ? (slider_automate(slider11)) : ((i < 13 ? (slider_automate(slider12)) : (slider_automate(slider13)))))) : ((i < 15 ? (slider_automate(slider14)) : ((i < 16 ? (slider_automate(slider15)) : (slider_automate(slider16)))))))))) : ((i < 23 ? ((i < 20 ? ((i < 18 ? (slider_automate(slider17)) : ((i < 19 ? (slider_automate(slider18)) : (slider_automate(slider19)))))) : ((i < 21 ? (slider_automate(slider20)) : ((i < 22 ? (slider_automate(slider21)) : (slider_automate(slider22)))))))) : ((i < 26 ? ((i < 24 ? (slider_automate(slider23)) : ((i < 25 ? (slider_automate(slider24)) : (slider_automate(slider25)))))) : ((i < 27 ? (slider_automate(slider26)) : ((i < 28 ? (slider_automate(slider27)) : (slider_automate(slider28)))))))))))) : ((i < 41 ? ((i < 35 ? ((i < 32 ? ((i < 30 ? (slider_automate(slider29)) : ((i < 31 ? (slider_automate(slider30)) : (slider_automate(slider31)))))) : ((i < 33 ? (slider_automate(slider32)) : ((i < 34 ? (slider_automate(slider33)) : (slider_automate(slider34)))))))) : ((i < 38 ? ((i < 36 ? (slider_automate(slider35)) : ((i < 37 ? (slider_automate(slider36)) : (slider_automate(slider37)))))) : ((i < 39 ? (slider_automate(slider38)) : ((i < 40 ? (slider_automate(slider39)) : (slider_automate(slider40)))))))))) : ((i < 47 ? ((i < 44 ? ((i < 42 ? (slider_automate(slider41)) : ((i < 43 ? (slider_automate(slider42)) : (slider_automate(slider43)))))) : ((i < 45 ? (slider_automate(slider44)) : ((i < 46 ? (slider_automate(slider45)) : (slider_automate(slider46)))))))) : ((i < 50 ? ((i < 48 ? (slider_automate(slider47)) : ((i < 49 ? (slider_automate(slider48)) : (slider_automate(slider49)))))) : ((i < 52 ? ((i < 51 ? (slider_automate(slider50)) : (slider_automate(slider51)))) : ((i < 53 ? (slider_automate(slider52)) : (slider_automate(slider53)))))))))))))) : ((i < 79 ? ((i < 66 ? ((i < 60 ? ((i < 57 ? ((i < 55 ? (slider_automate(slider54)) : ((i < 56 ? (slider_automate(slider55)) : (slider_automate(slider56)))))) : ((i < 58 ? (slider_automate(slider57)) : ((i < 59 ? (slider_automate(slider58)) : (slider_automate(slider59)))))))) : ((i < 63 ? ((i < 61 ? (slider_automate(slider60)) : ((i < 62 ? (slider_automate(slider61)) : (slider_automate(slider62)))))) : ((i < 64 ? (slider_automate(slider63)) : ((i < 65 ? (slider_automate(slider64)) : (slider_automate(slider65)))))))))) : ((i < 72 ? ((i < 69 ? ((i < 67 ? (slider_automate(slider66)) : ((i < 68 ? (slider_automate(slider67)) : (slider_automate(slider68)))))) : ((i < 70 ? (slider_automate(slider69)) : ((i < 71 ? (slider_automate(slider70)) : (slider_automate(slider71)))))))) : ((i < 75 ? ((i < 73 ? (slider_automate(slider72)) : ((i < 74 ? (slider_automate(slider73)) : (slider_automate(slider74)))))) : ((i < 77 ? ((i < 76 ? (slider_automate(slider75)) : (slider_automate(slider76)))) : ((i < 78 ? (slider_automate(slider77)) : (slider_automate(slider78)))))))))))) : ((i < 91 ? ((i < 85 ? ((i < 82 ? ((i < 80 ? (slider_automate(slider79)) : ((i < 81 ? (slider_automate(slider80)) : (slider_automate(slider81)))))) : ((i < 83 ? (slider_automate(slider82)) : ((i < 84 ? (slider_automate(slider83)) : (slider_automate(slider84)))))))) : ((i < 88 ? ((i < 86 ? (slider_automate(slider85)) : ((i < 87 ? (slider_automate(slider86)) : (slider_automate(slider87)))))) : ((i < 89 ? (slider_automate(slider88)) : ((i < 90 ? (slider_automate(slider89)) : (slider_automate(slider90)))))))))) : ((i < 97 ? ((i < 94 ? ((i < 92 ? (slider_automate(slider91)) : ((i < 93 ? (slider_automate(slider92)) : (slider_automate(slider93)))))) : ((i < 95 ? (slider_automate(slider94)) : ((i < 96 ? (slider_automate(slider95)) : (slider_automate(slider96)))))))) : ((i < 100 ? ((i < 98 ? (slider_automate(slider97)) : ((i < 99 ? (slider_automate(slider98)) : (slider_automate(slider99)))))) : ((i < 102 ? ((i < 101 ? (slider_automate(slider100)) : (slider_automate(slider101)))) : ((i < 103 ? (slider_automate(slider102)) : (slider_automate(slider103)))))))))))))))) : ((i < 154 ? ((i < 129 ? ((i < 116 ? ((i < 110 ? ((i < 107 ? ((i < 105 ? (slider_automate(slider104)) : ((i < 106 ? (slider_automate(slider105)) : (slider_automate(slider106)))))) : ((i < 108 ? (slider_automate(slider107)) : ((i < 109 ? (slider_automate(slider108)) : (slider_automate(slider109)))))))) : ((i < 113 ? ((i < 111 ? (slider_automate(slider110)) : ((i < 112 ? (slider_automate(slider111)) : (slider_automate(slider112)))))) : ((i < 114 ? (slider_automate(slider113)) : ((i < 115 ? (slider_automate(slider114)) : (slider_automate(slider115)))))))))) : ((i < 122 ? ((i < 119 ? ((i < 117 ? (slider_automate(slider116)) : ((i < 118 ? (slider_automate(slider117)) : (slider_automate(slider118)))))) : ((i < 120 ? (slider_automate(slider119)) : ((i < 121 ? (slider_automate(slider120)) : (slider_automate(slider121)))))))) : ((i < 125 ? ((i < 123 ? (slider_automate(slider122)) : ((i < 124 ? (slider_automate(slider123)) : (slider_automate(slider124)))))) : ((i < 127 ? ((i < 126 ? (slider_automate(slider125)) : (slider_automate(slider126)))) : ((i < 128 ? (slider_automate(slider127)) : (slider_automate(slider128)))))))))))) : ((i < 141 ? ((i < 135 ? ((i < 132 ? ((i < 130 ? (slider_automate(slider129)) : ((i < 131 ? (slider_automate(slider130)) : (slider_automate(slider131)))))) : ((i < 133 ? (slider_automate(slider132)) : ((i < 134 ? (slider_automate(slider133)) : (slider_automate(slider134)))))))) : ((i < 138 ? ((i < 136 ? (slider_automate(slider135)) : ((i < 137 ? (slider_automate(slider136)) : (slider_automate(slider137)))))) : ((i < 139 ? (slider_automate(slider138)) : ((i < 140 ? (slider_automate(slider139)) : (slider_automate(slider140)))))))))) : ((i < 147 ? ((i < 144 ? ((i < 142 ? (slider_automate(slider141)) : ((i < 143 ? (slider_automate(slider142)) : (slider_automate(slider143)))))) : ((i < 145 ? (slider_automate(slider144)) : ((i < 146 ? (slider_automate(slider145)) : (slider_automate(slider146)))))))) : ((i < 150 ? ((i < 148 ? (slider_automate(slider147)) : ((i < 149 ? (slider_automate(slider148)) : (slider_automate(slider149)))))) : ((i < 152 ? ((i < 151 ? (slider_automate(slider150)) : (slider_automate(slider151)))) : ((i < 153 ? (slider_automate(slider152)) : (slider_automate(slider153)))))))))))))) : ((i < 179 ? ((i < 166 ? ((i < 160 ? ((i < 157 ? ((i < 155 ? (slider_automate(slider154)) : ((i < 156 ? (slider_automate(slider155)) : (slider_automate(slider156)))))) : ((i < 158 ? (slider_automate(slider157)) : ((i < 159 ? (slider_automate(slider158)) : (slider_automate(slider159)))))))) : ((i < 163 ? ((i < 161 ? (slider_automate(slider160)) : ((i < 162 ? (slider_automate(slider161)) : (slider_automate(slider162)))))) : ((i < 164 ? (slider_automate(slider163)) : ((i < 165 ? (slider_automate(slider164)) : (slider_automate(slider165)))))))))) : ((i < 172 ? ((i < 169 ? ((i < 167 ? (slider_automate(slider166)) : ((i < 168 ? (slider_automate(slider167)) : (slider_automate(slider168)))))) : ((i < 170 ? (slider_automate(slider169)) : ((i < 171 ? (slider_automate(slider170)) : (slider_automate(slider171)))))))) : ((i < 175 ? ((i < 173 ? (slider_automate(slider172)) : ((i < 174 ? (slider_automate(slider173)) : (slider_automate(slider174)))))) : ((i < 177 ? ((i < 176 ? (slider_automate(slider175)) : (slider_automate(slider176)))) : ((i < 178 ? (slider_automate(slider177)) : (slider_automate(slider178)))))))))))) : ((i < 191 ? ((i < 185 ? ((i < 182 ? ((i < 180 ? (slider_automate(slider179)) : ((i < 181 ? (slider_automate(slider180)) : (slider_automate(slider181)))))) : ((i < 183 ? (slider_automate(slider182)) : ((i < 184 ? (slider_automate(slider183)) : (slider_automate(slider184)))))))) : ((i < 188 ? ((i < 186 ? (slider_automate(slider185)) : ((i < 187 ? (slider_automate(slider186)) : (slider_automate(slider187)))))) : ((i < 189 ? (slider_automate(slider188)) : ((i < 190 ? (slider_automate(slider189)) : (slider_automate(slider190)))))))))) : ((i < 197 ? ((i < 194 ? ((i < 192 ? (slider_automate(slider191)) : ((i < 193 ? (slider_automate(slider192)) : (slider_automate(slider193)))))) : ((i < 195 ? (slider_automate(slider194)) : ((i < 196 ? (slider_automate(slider195)) : (slider_automate(slider196)))))))) : ((i < 200 ? ((i < 198 ? (slider_automate(slider197)) : ((i < 199 ? (slider_automate(slider198)) : (slider_automate(slider199)))))) : ((i < 202 ? ((i < 201 ? (slider_automate(slider200)) : (slider_automate(slider201)))) : ((i < 203 ? (slider_automate(slider202)) : (slider_automate(slider203)))))))))))))))));
+  (i < 112 ? ((i < 58 ? ((i < 31 ? ((i < 18 ? ((i < 11 ? ((i < 4 ? ((i < 2 ? (slider_automate(slider1)) : ((i < 3 ? (slider_automate(slider2)) : (slider_automate(slider3)))))) : ((i < 5 ? (slider_automate(slider4)) : ((i < 6 ? (slider_automate(slider5)) : (slider_automate(slider6)))))))) : ((i < 14 ? ((i < 12 ? (slider_automate(slider11)) : ((i < 13 ? (slider_automate(slider12)) : (slider_automate(slider13)))))) : ((i < 16 ? ((i < 15 ? (slider_automate(slider14)) : (slider_automate(slider15)))) : ((i < 17 ? (slider_automate(slider16)) : (slider_automate(slider17)))))))))) : ((i < 24 ? ((i < 21 ? ((i < 19 ? (slider_automate(slider18)) : ((i < 20 ? (slider_automate(slider19)) : (slider_automate(slider20)))))) : ((i < 22 ? (slider_automate(slider21)) : ((i < 23 ? (slider_automate(slider22)) : (slider_automate(slider23)))))))) : ((i < 27 ? ((i < 25 ? (slider_automate(slider24)) : ((i < 26 ? (slider_automate(slider25)) : (slider_automate(slider26)))))) : ((i < 29 ? ((i < 28 ? (slider_automate(slider27)) : (slider_automate(slider28)))) : ((i < 30 ? (slider_automate(slider29)) : (slider_automate(slider30)))))))))))) : ((i < 44 ? ((i < 37 ? ((i < 34 ? ((i < 32 ? (slider_automate(slider31)) : ((i < 33 ? (slider_automate(slider32)) : (slider_automate(slider33)))))) : ((i < 35 ? (slider_automate(slider34)) : ((i < 36 ? (slider_automate(slider35)) : (slider_automate(slider36)))))))) : ((i < 40 ? ((i < 38 ? (slider_automate(slider37)) : ((i < 39 ? (slider_automate(slider38)) : (slider_automate(slider39)))))) : ((i < 42 ? ((i < 41 ? (slider_automate(slider40)) : (slider_automate(slider41)))) : ((i < 43 ? (slider_automate(slider42)) : (slider_automate(slider43)))))))))) : ((i < 51 ? ((i < 47 ? ((i < 45 ? (slider_automate(slider44)) : ((i < 46 ? (slider_automate(slider45)) : (slider_automate(slider46)))))) : ((i < 49 ? ((i < 48 ? (slider_automate(slider47)) : (slider_automate(slider48)))) : ((i < 50 ? (slider_automate(slider49)) : (slider_automate(slider50)))))))) : ((i < 54 ? ((i < 52 ? (slider_automate(slider51)) : ((i < 53 ? (slider_automate(slider52)) : (slider_automate(slider53)))))) : ((i < 56 ? ((i < 55 ? (slider_automate(slider54)) : (slider_automate(slider55)))) : ((i < 57 ? (slider_automate(slider56)) : (slider_automate(slider57)))))))))))))) : ((i < 85 ? ((i < 71 ? ((i < 64 ? ((i < 61 ? ((i < 59 ? (slider_automate(slider58)) : ((i < 60 ? (slider_automate(slider59)) : (slider_automate(slider60)))))) : ((i < 62 ? (slider_automate(slider61)) : ((i < 63 ? (slider_automate(slider62)) : (slider_automate(slider63)))))))) : ((i < 67 ? ((i < 65 ? (slider_automate(slider64)) : ((i < 66 ? (slider_automate(slider65)) : (slider_automate(slider66)))))) : ((i < 69 ? ((i < 68 ? (slider_automate(slider67)) : (slider_automate(slider68)))) : ((i < 70 ? (slider_automate(slider69)) : (slider_automate(slider70)))))))))) : ((i < 78 ? ((i < 74 ? ((i < 72 ? (slider_automate(slider71)) : ((i < 73 ? (slider_automate(slider72)) : (slider_automate(slider73)))))) : ((i < 76 ? ((i < 75 ? (slider_automate(slider74)) : (slider_automate(slider75)))) : ((i < 77 ? (slider_automate(slider76)) : (slider_automate(slider77)))))))) : ((i < 81 ? ((i < 79 ? (slider_automate(slider78)) : ((i < 80 ? (slider_automate(slider79)) : (slider_automate(slider80)))))) : ((i < 83 ? ((i < 82 ? (slider_automate(slider81)) : (slider_automate(slider82)))) : ((i < 84 ? (slider_automate(slider83)) : (slider_automate(slider84)))))))))))) : ((i < 98 ? ((i < 91 ? ((i < 88 ? ((i < 86 ? (slider_automate(slider85)) : ((i < 87 ? (slider_automate(slider86)) : (slider_automate(slider87)))))) : ((i < 89 ? (slider_automate(slider88)) : ((i < 90 ? (slider_automate(slider89)) : (slider_automate(slider90)))))))) : ((i < 94 ? ((i < 92 ? (slider_automate(slider91)) : ((i < 93 ? (slider_automate(slider92)) : (slider_automate(slider93)))))) : ((i < 96 ? ((i < 95 ? (slider_automate(slider94)) : (slider_automate(slider95)))) : ((i < 97 ? (slider_automate(slider96)) : (slider_automate(slider97)))))))))) : ((i < 105 ? ((i < 101 ? ((i < 99 ? (slider_automate(slider98)) : ((i < 100 ? (slider_automate(slider99)) : (slider_automate(slider100)))))) : ((i < 103 ? ((i < 102 ? (slider_automate(slider101)) : (slider_automate(slider102)))) : ((i < 104 ? (slider_automate(slider103)) : (slider_automate(slider104)))))))) : ((i < 108 ? ((i < 106 ? (slider_automate(slider105)) : ((i < 107 ? (slider_automate(slider106)) : (slider_automate(slider107)))))) : ((i < 110 ? ((i < 109 ? (slider_automate(slider108)) : (slider_automate(slider109)))) : ((i < 111 ? (slider_automate(slider110)) : (slider_automate(slider111)))))))))))))))) : ((i < 166 ? ((i < 139 ? ((i < 125 ? ((i < 118 ? ((i < 115 ? ((i < 113 ? (slider_automate(slider112)) : ((i < 114 ? (slider_automate(slider113)) : (slider_automate(slider114)))))) : ((i < 116 ? (slider_automate(slider115)) : ((i < 117 ? (slider_automate(slider116)) : (slider_automate(slider117)))))))) : ((i < 121 ? ((i < 119 ? (slider_automate(slider118)) : ((i < 120 ? (slider_automate(slider119)) : (slider_automate(slider120)))))) : ((i < 123 ? ((i < 122 ? (slider_automate(slider121)) : (slider_automate(slider122)))) : ((i < 124 ? (slider_automate(slider123)) : (slider_automate(slider124)))))))))) : ((i < 132 ? ((i < 128 ? ((i < 126 ? (slider_automate(slider125)) : ((i < 127 ? (slider_automate(slider126)) : (slider_automate(slider127)))))) : ((i < 130 ? ((i < 129 ? (slider_automate(slider128)) : (slider_automate(slider129)))) : ((i < 131 ? (slider_automate(slider130)) : (slider_automate(slider131)))))))) : ((i < 135 ? ((i < 133 ? (slider_automate(slider132)) : ((i < 134 ? (slider_automate(slider133)) : (slider_automate(slider134)))))) : ((i < 137 ? ((i < 136 ? (slider_automate(slider135)) : (slider_automate(slider136)))) : ((i < 138 ? (slider_automate(slider137)) : (slider_automate(slider138)))))))))))) : ((i < 152 ? ((i < 145 ? ((i < 142 ? ((i < 140 ? (slider_automate(slider139)) : ((i < 141 ? (slider_automate(slider140)) : (slider_automate(slider141)))))) : ((i < 143 ? (slider_automate(slider142)) : ((i < 144 ? (slider_automate(slider143)) : (slider_automate(slider144)))))))) : ((i < 148 ? ((i < 146 ? (slider_automate(slider145)) : ((i < 147 ? (slider_automate(slider146)) : (slider_automate(slider147)))))) : ((i < 150 ? ((i < 149 ? (slider_automate(slider148)) : (slider_automate(slider149)))) : ((i < 151 ? (slider_automate(slider150)) : (slider_automate(slider151)))))))))) : ((i < 159 ? ((i < 155 ? ((i < 153 ? (slider_automate(slider152)) : ((i < 154 ? (slider_automate(slider153)) : (slider_automate(slider154)))))) : ((i < 157 ? ((i < 156 ? (slider_automate(slider155)) : (slider_automate(slider156)))) : ((i < 158 ? (slider_automate(slider157)) : (slider_automate(slider158)))))))) : ((i < 162 ? ((i < 160 ? (slider_automate(slider159)) : ((i < 161 ? (slider_automate(slider160)) : (slider_automate(slider161)))))) : ((i < 164 ? ((i < 163 ? (slider_automate(slider162)) : (slider_automate(slider163)))) : ((i < 165 ? (slider_automate(slider164)) : (slider_automate(slider165)))))))))))))) : ((i < 193 ? ((i < 179 ? ((i < 172 ? ((i < 169 ? ((i < 167 ? (slider_automate(slider166)) : ((i < 168 ? (slider_automate(slider167)) : (slider_automate(slider168)))))) : ((i < 170 ? (slider_automate(slider169)) : ((i < 171 ? (slider_automate(slider170)) : (slider_automate(slider171)))))))) : ((i < 175 ? ((i < 173 ? (slider_automate(slider172)) : ((i < 174 ? (slider_automate(slider173)) : (slider_automate(slider174)))))) : ((i < 177 ? ((i < 176 ? (slider_automate(slider175)) : (slider_automate(slider176)))) : ((i < 178 ? (slider_automate(slider177)) : (slider_automate(slider178)))))))))) : ((i < 186 ? ((i < 182 ? ((i < 180 ? (slider_automate(slider179)) : ((i < 181 ? (slider_automate(slider180)) : (slider_automate(slider181)))))) : ((i < 184 ? ((i < 183 ? (slider_automate(slider182)) : (slider_automate(slider183)))) : ((i < 185 ? (slider_automate(slider184)) : (slider_automate(slider185)))))))) : ((i < 189 ? ((i < 187 ? (slider_automate(slider186)) : ((i < 188 ? (slider_automate(slider187)) : (slider_automate(slider188)))))) : ((i < 191 ? ((i < 190 ? (slider_automate(slider189)) : (slider_automate(slider190)))) : ((i < 192 ? (slider_automate(slider191)) : (slider_automate(slider192)))))))))))) : ((i < 206 ? ((i < 199 ? ((i < 196 ? ((i < 194 ? (slider_automate(slider193)) : ((i < 195 ? (slider_automate(slider194)) : (slider_automate(slider195)))))) : ((i < 197 ? (slider_automate(slider196)) : ((i < 198 ? (slider_automate(slider197)) : (slider_automate(slider198)))))))) : ((i < 202 ? ((i < 200 ? (slider_automate(slider199)) : ((i < 201 ? (slider_automate(slider200)) : (slider_automate(slider201)))))) : ((i < 204 ? ((i < 203 ? (slider_automate(slider202)) : (slider_automate(slider203)))) : ((i < 205 ? (slider_automate(slider204)) : (slider_automate(slider205)))))))))) : ((i < 213 ? ((i < 209 ? ((i < 207 ? (slider_automate(slider206)) : ((i < 208 ? (slider_automate(slider207)) : (slider_automate(slider208)))))) : ((i < 211 ? ((i < 210 ? (slider_automate(slider209)) : (slider_automate(slider210)))) : ((i < 212 ? (slider_automate(slider211)) : (slider_automate(slider212)))))))) : ((i < 216 ? ((i < 214 ? (slider_automate(slider213)) : ((i < 215 ? (slider_automate(slider214)) : (slider_automate(slider215)))))) : ((i < 218 ? ((i < 217 ? (slider_automate(slider216)) : (slider_automate(slider217)))) : ((i < 219 ? (slider_automate(slider218)) : (slider_automate(slider219)))))))))))))))));
 );
 
 
@@ -270,6 +286,12 @@ function setpar(b, p, v) local(i) ( i = P0 + b * NP + p; slider_set(i, v); slide
 function has_gain(t) ( t <= 2 );
 function is_cut(t) ( t == 3 || t == 4 );
 function can_dyn(t) ( t <= 2 );
+function is_shelf(t) ( t == 1 || t == 2 );
+// pendiente: los cortes usan el parametro 5 de la banda; los shelfs, sliders aparte al final (SHP0 + banda, 12 dB/oct por
+// defecto), porque los proyectos viejos tienen guardado en el 5 un valor que en un shelf no hacia nada
+SHP0 = 204;
+function get_slope(b) ( is_shelf(par(b, 1)) ? slider(SHP0 + b) : par(b, 5) );
+function set_slope(b, v) local(i) ( i = is_shelf(par(b, 1)) ? SHP0 + b : P0 + b * NP + 5; slider_set(i, v); slider_aut(i); );
 
 // ---------------------------------------------------------------- filtros (SVF trapezoidal, Simper)
 // etapa: [ord, g, k, m0, m1, m2, a1, a2]
@@ -333,8 +355,32 @@ function ana_stage(p, ord, w0, k, m0, m1, m2, an) local(z, e, s, a1, a2, eb0, eb
 function cut1(p, w, hp, an) ( ana_stage(p, 1, w, 0, hp ? 1 : 0, 0, hp ? -1 : 1, an); );
 function cut2(p, w, q, hp, an) ( ana_stage(p, 2, w, 1 / q, hp ? 1 : 0, hp ? -1 / q : 0, hp ? -1 : 1, an); );
 
+// invierte una etapa SVF (1/H): polos y ceros cambian de lugar
+function inv_stage(p) local(m, c0, c1, r, kk)
+(
+  m = p[3]; c0 = m + p[5];
+  p[0] == 2 ? (
+    c1 = m * p[2] + p[4]; r = sqrt(c0 / m); kk = c1 / sqrt(c0 * m);
+    set_stage(p, 2, p[1] * r, kk, 1 / m, p[2] * r / c0 - kk / m, 1 / c0 - 1 / m);
+  ) : set_stage(p, 1, p[1] * c0 / m, 0, 1 / m, 0, 1 / c0 - 1 / m);
+);
+// una etapa de shelf: ceros/polos separados por a (ganancia a^2 si ord = 2, a si ord = 1), centrados en w.
+// Con los polos arriba de los ceros (agudo que sube, grave que baja) el ajuste matched puede no tener solucion cerca de
+// Nyquist y abre un hueco: ahi se disena la etapa contraria, que si la tiene, y se invierte
+// (hasta la 1.3.0 el shelf de siempre tenia ese hueco: agudo +12 dB en 12 kHz perdia 5 dB en 7.3 kHz).
+function shelf_st(p, ord, w, a, k, hi, an) local(iv)
+(
+  iv = !an && (hi ? a > 1 : a < 1);
+  iv ? a = 1 / a;
+  hi ? ( ord == 2 ? ana_stage(p, 2, w * sqrt(a), k, a * a, (1 - a) * a * k, 1 - a * a, an)
+                  : ana_stage(p, 1, w * sqrt(a), 0, a, 0, 1 - a, an); )
+     : ( ord == 2 ? ana_stage(p, 2, w / sqrt(a), k, 1, (a - 1) * k, a * a - 1, an)
+                  : ana_stage(p, 1, w / sqrt(a), 0, 1, 0, a - 1, an); );
+  iv ? inv_stage(p);
+);
+
 // escribe las etapas en dst (32 valores) y su cantidad en dst[32]; con dst[33] = 1 las deja analogicas
-function calc_coeffs(dst, ty, f, gdb, q, sl) local(amp, w, n, qr, hp, an)
+function calc_coeffs(dst, ty, f, gdb, q, sl) local(amp, w, n, qr, hp, an, a)
 (
   an = dst[33];
   f = clamp(f, 10, srate * 0.475);
@@ -343,8 +389,18 @@ function calc_coeffs(dst, ty, f, gdb, q, sl) local(amp, w, n, qr, hp, an)
   amp = 10 ^ (gdb / 40);
   n = 1;
   ty == 0 ? ana_stage(dst, 2, w, 1 / (q * amp), 1, (amp * amp - 1) / (q * amp), 0, an) :
-  ty == 1 ? ana_stage(dst, 2, w / sqrt(amp), 1 / q, 1, (amp - 1) / q, amp * amp - 1, an) :
-  ty == 2 ? ana_stage(dst, 2, w * sqrt(amp), 1 / q, amp * amp, (1 - amp) * amp / q, 1 - amp * amp, an) :
+  // shelf con otra pendiente: Butterworth de orden N (N = pendiente / 6), la ganancia repartida entre las etapas y el Q en
+  // la ultima, como en los cortes. Con 12 dB/oct es el shelf RBJ de siempre.
+  ty == 1 || ty == 2 ? (
+    hp = ty == 2; qr = q / 0.70710678;
+    a = 10 ^ (gdb / (20 * (sl == 0 ? 1 : sl == 1 ? 2 : sl == 2 ? 3 : sl == 3 ? 4 : sl == 4 ? 6 : 8)));
+    sl == 0 ? ( shelf_st(dst, 1, w, a, 0, hp, an); ) :
+    sl == 1 ? ( shelf_st(dst, 2, w, a, 1 / q, hp, an); ) :
+    sl == 2 ? ( n = 2; shelf_st(dst, 1, w, a, 0, hp, an); shelf_st(dst + 8, 2, w, a, 1 / qr, hp, an); ) :
+    sl == 3 ? ( n = 2; shelf_st(dst, 2, w, a, 1 / 0.54119610, hp, an); shelf_st(dst + 8, 2, w, a, 1 / (1.30656296 * qr), hp, an); ) :
+    sl == 4 ? ( n = 3; shelf_st(dst, 2, w, a, 1 / 0.51763809, hp, an); shelf_st(dst + 8, 2, w, a, 1 / 0.70710678, hp, an); shelf_st(dst + 16, 2, w, a, 1 / (1.93185165 * qr), hp, an); ) :
+              ( n = 4; shelf_st(dst, 2, w, a, 1 / 0.50979558, hp, an); shelf_st(dst + 8, 2, w, a, 1 / 0.60134489, hp, an); shelf_st(dst + 16, 2, w, a, 1 / 0.89997622, hp, an); shelf_st(dst + 24, 2, w, a, 1 / (2.56291545 * qr), hp, an); );
+  ) :
   ty == 5 ? ana_stage(dst, 2, w, 1 / q, 1, -1 / q, 0, an) :
   ty == 6 ? ana_stage(dst, 2, w, 1 / q, 0, 1 / q, 0, an) :
   (
@@ -420,8 +476,32 @@ function ana_stage_ui(p, ord, w0, k, m0, m1, m2, an) local(z, e, s, a1, a2, eb0,
 function cut1_ui(p, w, hp, an) ( ana_stage_ui(p, 1, w, 0, hp ? 1 : 0, 0, hp ? -1 : 1, an); );
 function cut2_ui(p, w, q, hp, an) ( ana_stage_ui(p, 2, w, 1 / q, hp ? 1 : 0, hp ? -1 / q : 0, hp ? -1 : 1, an); );
 
+// invierte una etapa SVF (1/H): polos y ceros cambian de lugar
+function inv_stage_ui(p) local(m, c0, c1, r, kk)
+(
+  m = p[3]; c0 = m + p[5];
+  p[0] == 2 ? (
+    c1 = m * p[2] + p[4]; r = sqrt(c0 / m); kk = c1 / sqrt(c0 * m);
+    set_stage_ui(p, 2, p[1] * r, kk, 1 / m, p[2] * r / c0 - kk / m, 1 / c0 - 1 / m);
+  ) : set_stage_ui(p, 1, p[1] * c0 / m, 0, 1 / m, 0, 1 / c0 - 1 / m);
+);
+// una etapa de shelf: ceros/polos separados por a (ganancia a^2 si ord = 2, a si ord = 1), centrados en w.
+// Con los polos arriba de los ceros (agudo que sube, grave que baja) el ajuste matched puede no tener solucion cerca de
+// Nyquist y abre un hueco: ahi se disena la etapa contraria, que si la tiene, y se invierte
+// (hasta la 1.3.0 el shelf de siempre tenia ese hueco: agudo +12 dB en 12 kHz perdia 5 dB en 7.3 kHz).
+function shelf_st_ui(p, ord, w, a, k, hi, an) local(iv)
+(
+  iv = !an && (hi ? a > 1 : a < 1);
+  iv ? a = 1 / a;
+  hi ? ( ord == 2 ? ana_stage_ui(p, 2, w * sqrt(a), k, a * a, (1 - a) * a * k, 1 - a * a, an)
+                  : ana_stage_ui(p, 1, w * sqrt(a), 0, a, 0, 1 - a, an); )
+     : ( ord == 2 ? ana_stage_ui(p, 2, w / sqrt(a), k, 1, (a - 1) * k, a * a - 1, an)
+                  : ana_stage_ui(p, 1, w / sqrt(a), 0, 1, 0, a - 1, an); );
+  iv ? inv_stage_ui(p);
+);
+
 // escribe las etapas en dst (32 valores) y su cantidad en dst[32]; con dst[33] = 1 las deja analogicas
-function calc_coeffs_ui(dst, ty, f, gdb, q, sl) local(amp, w, n, qr, hp, an)
+function calc_coeffs_ui(dst, ty, f, gdb, q, sl) local(amp, w, n, qr, hp, an, a)
 (
   an = dst[33];
   f = clamp(f, 10, srate * 0.475);
@@ -430,8 +510,18 @@ function calc_coeffs_ui(dst, ty, f, gdb, q, sl) local(amp, w, n, qr, hp, an)
   amp = 10 ^ (gdb / 40);
   n = 1;
   ty == 0 ? ana_stage_ui(dst, 2, w, 1 / (q * amp), 1, (amp * amp - 1) / (q * amp), 0, an) :
-  ty == 1 ? ana_stage_ui(dst, 2, w / sqrt(amp), 1 / q, 1, (amp - 1) / q, amp * amp - 1, an) :
-  ty == 2 ? ana_stage_ui(dst, 2, w * sqrt(amp), 1 / q, amp * amp, (1 - amp) * amp / q, 1 - amp * amp, an) :
+  // shelf con otra pendiente: Butterworth de orden N (N = pendiente / 6), la ganancia repartida entre las etapas y el Q en
+  // la ultima, como en los cortes. Con 12 dB/oct es el shelf RBJ de siempre.
+  ty == 1 || ty == 2 ? (
+    hp = ty == 2; qr = q / 0.70710678;
+    a = 10 ^ (gdb / (20 * (sl == 0 ? 1 : sl == 1 ? 2 : sl == 2 ? 3 : sl == 3 ? 4 : sl == 4 ? 6 : 8)));
+    sl == 0 ? ( shelf_st_ui(dst, 1, w, a, 0, hp, an); ) :
+    sl == 1 ? ( shelf_st_ui(dst, 2, w, a, 1 / q, hp, an); ) :
+    sl == 2 ? ( n = 2; shelf_st_ui(dst, 1, w, a, 0, hp, an); shelf_st_ui(dst + 8, 2, w, a, 1 / qr, hp, an); ) :
+    sl == 3 ? ( n = 2; shelf_st_ui(dst, 2, w, a, 1 / 0.54119610, hp, an); shelf_st_ui(dst + 8, 2, w, a, 1 / (1.30656296 * qr), hp, an); ) :
+    sl == 4 ? ( n = 3; shelf_st_ui(dst, 2, w, a, 1 / 0.51763809, hp, an); shelf_st_ui(dst + 8, 2, w, a, 1 / 0.70710678, hp, an); shelf_st_ui(dst + 16, 2, w, a, 1 / (1.93185165 * qr), hp, an); ) :
+              ( n = 4; shelf_st_ui(dst, 2, w, a, 1 / 0.50979558, hp, an); shelf_st_ui(dst + 8, 2, w, a, 1 / 0.60134489, hp, an); shelf_st_ui(dst + 16, 2, w, a, 1 / 0.89997622, hp, an); shelf_st_ui(dst + 24, 2, w, a, 1 / (2.56291545 * qr), hp, an); );
+  ) :
   ty == 5 ? ana_stage_ui(dst, 2, w, 1 / q, 1, -1 / q, 0, an) :
   ty == 6 ? ana_stage_ui(dst, 2, w, 1 / q, 0, 1 / q, 0, an) :
   (
@@ -544,7 +634,7 @@ function sync_all() local(b, bp, i, ost, oty, osl, och, newst)
   loop(NB,
     bp = bandmem + b * BSZ;
     ost = bp[0]; oty = bp[1]; osl = bp[5]; och = bp[6];
-    i = 0; loop(NP, bp[i] = slider(P0 + b * NP + i); i += 1; );
+    i = 0; loop(NP, bp[i] = i == 5 ? get_slope(b) : slider(P0 + b * NP + i); i += 1; );
     newst = bp[0];
     bp[27] = newst == 1 && bp[7] != 0 && can_dyn(bp[1]);
     bp[17] = exp(-1 / (max(bp[9], 0.05) * 0.001 * srate));
@@ -610,6 +700,7 @@ function band_set(b, st, ty, f, g, q, sl, ch)
 (
   setpar(b, 0, st); setpar(b, 1, ty); setpar(b, 2, f); setpar(b, 3, g); setpar(b, 4, q); setpar(b, 5, sl); setpar(b, 6, ch);
   setpar(b, 7, 0); setpar(b, 8, -30); setpar(b, 9, 5); setpar(b, 10, 120); setpar(b, 11, 0);
+  slider_set(SHP0 + b, 1); slider_aut(SHP0 + b);
 );
 function band_dyn(b, rg, thr, att, rel, src)
 ( setpar(b, 7, rg); setpar(b, 8, thr); setpar(b, 9, att); setpar(b, 10, rel); setpar(b, 11, src); );
@@ -776,6 +867,7 @@ function dup_band(src) local(b, i)
   b = free_band();
   b >= 0 ? (
     i = 0; loop(NP, setpar(b, i, par(src, i)); i += 1; );
+    slider_set(SHP0 + b, slider(SHP0 + src)); slider_aut(SHP0 + b);
     setpar(b, 2, min(20000, par(src, 2) * 1.25));
     sel = b; sync_all();
   );
@@ -1297,7 +1389,7 @@ function ctl_enabled(id) local(t)
 (
   t = sel >= 0 ? par(sel, 1) : 0;
   id == 8 ? 1 : sel < 0 ? 0 :
-  id == 2 ? has_gain(t) : id == 3 ? !(is_cut(t) && par(sel, 5) == 0) :
+  id == 2 ? has_gain(t) : id == 3 ? !((is_cut(t) || is_shelf(t)) && get_slope(sel) == 0) :
   (id >= 4 && id <= 7) ? can_dyn(t) && par(sel, 7) != 0 : 1;
 );
 function ctl_get(id)
@@ -1342,7 +1434,7 @@ function hint_for(id) local(z)
   id == 20 ? strcpy(#hint, "Encender / apagar la banda sin borrarla (tambien: doble clic sobre su punto).") :
   id == 21 ? strcpy(#hint, "Tipo de filtro: campana (sube/baja una zona), shelf (todo lo de abajo o de arriba), cortes (quita graves o agudos), notch (quita una nota/zumbido).") :
   id == 22 ? strcpy(#hint, "Canal: Estereo = todo. Centro (Mid) = lo del medio (voz, bombo, 808). Lados (Side) = ambiente y ancho. O solo Izquierda / Derecha.") :
-  id == 23 ? strcpy(#hint, "Pendiente del corte: 6 dB/oct = muy suave, 24 = normal, 48 = muy abrupto.") :
+  id == 23 ? strcpy(#hint, sel >= 0 && is_shelf(par(sel, 1)) ? "Pendiente del shelf: 12 dB/oct = la de siempre; 24 a 48 = el cambio ocurre en menos espacio (se nota mas con mucha ganancia)." : "Pendiente del corte: 6 dB/oct = muy suave, 24 = normal, 48 = muy abrupto.") :
   id == 24 ? strcpy(#hint, "Solo: escucha unicamente la zona de esta banda (en un corte, lo que estas quitando). Atajo: tecla S.") :
   id == 25 ? strcpy(#hint, "Eliminar esta banda (tambien: Alt+clic sobre el punto o la tecla delete / borrar).") :
   id == 26 ? strcpy(#hint, "Fuente de la dinamica: Interna = la misma pista. Sidechain = canales 3/4 (ej. la voz enviada al Rhodes para abrirle espacio).") :
@@ -1378,12 +1470,12 @@ function hint_for(id) local(z)
 // ---------------------------------------------------------- menus
 function menu_band(b) local(r, t, c, s, str)
 (
-  t = par(b, 1); c = par(b, 6); s = par(b, 5);
+  t = par(b, 1); c = par(b, 6); s = get_slope(b);
   #m = ">Tipo";
   i = 0; loop(7, strcat(#m, i == 6 ? "|<" : "|"); t == i ? strcat(#m, "!"); strcat(#m, type_name(i)); i += 1; );
   strcat(#m, "|>Canal");
   i = 0; loop(5, strcat(#m, i == 4 ? "|<" : "|"); c == i ? strcat(#m, "!"); strcat(#m, chan_name(i)); i += 1; );
-  strcat(#m, is_cut(t) ? "|>Pendiente" : "|>#Pendiente (solo cortes)");
+  strcat(#m, is_cut(t) || is_shelf(t) ? "|>Pendiente" : "|>#Pendiente (cortes y shelfs)");
   i = 0; loop(6, strcat(#m, i == 5 ? "|<" : "|"); s == i ? strcat(#m, "!"); strcat(#m, slope_name(i)); i += 1; );
   strcat(#m, can_dyn(t) ? (par(b, 7) != 0 ? "|!Dinamica" : "|Dinamica") : "|#Dinamica (campana o shelf)");
   strcat(#m, solo_b == b ? "|!Solo (escuchar esta zona)" : "|Solo (escuchar esta zona)");
@@ -1393,7 +1485,7 @@ function menu_band(b) local(r, t, c, s, str)
   r = gfx_showmenu(#m);
   r >= 1 && r <= 7 ? set_type(b, r - 1) :
   r >= 8 && r <= 12 ? ( setpar(b, 6, r - 8); sync_all(); ) :
-  r >= 13 && r <= 18 ? ( setpar(b, 5, r - 13); sync_all(); ) :
+  r >= 13 && r <= 18 ? ( set_slope(b, r - 13); sync_all(); ) :
   r == 19 ? ( setpar(b, 7, par(b, 7) != 0 ? 0 : -6); sync_all(); ) :
   r == 20 ? ( solo_b = solo_b == b ? -1 : b; ) :
   r == 21 ? toggle_band(b) :
@@ -1484,8 +1576,8 @@ lb && !last_lb ? (
       #m = ""; i = 0; loop(5, i ? strcat(#m, "|"); par(sel, 6) == i ? strcat(#m, "!"); strcat(#m, chan_name(i)); i += 1; );
       gfx_x = mouse_x; gfx_y = mouse_y; _r = gfx_showmenu(#m); _r > 0 ? ( setpar(sel, 6, _r - 1); sync_all(); );
   ) : hover_id == 23 ? (
-      #m = ""; i = 0; loop(6, i ? strcat(#m, "|"); par(sel, 5) == i ? strcat(#m, "!"); strcat(#m, slope_name(i)); i += 1; );
-      gfx_x = mouse_x; gfx_y = mouse_y; _r = gfx_showmenu(#m); _r > 0 ? ( setpar(sel, 5, _r - 1); sync_all(); );
+      #m = ""; i = 0; loop(6, i ? strcat(#m, "|"); get_slope(sel) == i ? strcat(#m, "!"); strcat(#m, slope_name(i)); i += 1; );
+      gfx_x = mouse_x; gfx_y = mouse_y; _r = gfx_showmenu(#m); _r > 0 ? ( set_slope(sel, _r - 1); sync_all(); );
   ) : hover_id == 24 ? ( solo_b = solo_b == sel ? -1 : sel; )
     : hover_id == 25 ? del_band(sel)
     : hover_id == 26 ? (
@@ -1904,7 +1996,7 @@ loop(NB,
   node_xy(_b);
   fmt_f(#a, par(_b, 2));
   _t = par(_b, 1);
-  has_gain(_t) ? ( fmt_db(#c, par(_b, 3)); sprintf(#s, "%d  %s   %s   %s   Q %.2f", _b + 1, type_name(_t), #a, #c, par(_b, 4)); )
+  has_gain(_t) ? ( fmt_db(#c, par(_b, 3)); sprintf(#s, "%d  %s   %s   %s   Q %.2f", _b + 1, type_name(_t), #a, #c, par(_b, 4)); is_shelf(_t) ? ( strcat(#s, "   "); strcat(#s, slope_name(get_slope(_b))); ); )
   : is_cut(_t) ? sprintf(#s, "%d  %s   %s   %s", _b + 1, type_name(_t), #a, slope_name(par(_b, 5)))
   : sprintf(#s, "%d  %s   %s   Q %.2f", _b + 1, type_name(_t), #a, par(_b, 4));
   fnt(1); gfx_measurestr(#s, _tw, _th);
@@ -1947,7 +2039,7 @@ sel >= 0 ? (
   button(20, _x, _y, 84 * SC, _h, par(sel, 0) == 1 ? "Encendida" : "Apagada", par(sel, 0) == 1, sel); _x += 92 * SC;
   dropdown(21, _x, _y, 200 * SC, _h, "Tipo", type_name(_t), 1); _x += 208 * SC;
   dropdown(22, _x, _y, 180 * SC, _h, "Canal", chan_name(par(sel, 6)), 1); _x += 188 * SC;
-  is_cut(_t) ? ( dropdown(23, _x, _y, 160 * SC, _h, "Pendiente", slope_name(par(sel, 5)), 1); _x += 168 * SC; );
+  is_cut(_t) || is_shelf(_t) ? ( dropdown(23, _x, _y, 160 * SC, _h, "Pendiente", slope_name(get_slope(sel)), 1); _x += 168 * SC; );
   button(24, _x, _y, 60 * SC, _h, "Solo", solo_b == sel, -1); _x += 68 * SC;
   button(28, _x, _y, 80 * SC, _h, "Duplicar", 0, -1); _x += 88 * SC;
   button(25, _x, _y, 76 * SC, _h, "Eliminar", 0, -1);
