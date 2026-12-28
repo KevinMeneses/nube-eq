@@ -364,9 +364,10 @@ function inv_stage(p) local(m, c0, c1, r, kk)
     set_stage(p, 2, p[1] * r, kk, 1 / m, p[2] * r / c0 - kk / m, 1 / c0 - 1 / m);
   ) : set_stage(p, 1, p[1] * c0 / m, 0, 1 / m, 0, 1 / c0 - 1 / m);
 );
-// una etapa de shelf de orden alto: ceros/polos separados por a (ganancia a^2 si ord = 2, a si ord = 1), centrados en w.
+// una etapa de shelf: ceros/polos separados por a (ganancia a^2 si ord = 2, a si ord = 1), centrados en w.
 // Con los polos arriba de los ceros (agudo que sube, grave que baja) el ajuste matched puede no tener solucion cerca de
-// Nyquist y abre un hueco: ahi se disena la etapa contraria, que si la tiene, y se invierte.
+// Nyquist y abre un hueco: ahi se disena la etapa contraria, que si la tiene, y se invierte
+// (hasta la 1.3.0 el shelf de siempre tenia ese hueco: agudo +12 dB en 12 kHz perdia 5 dB en 7.3 kHz).
 function shelf_st(p, ord, w, a, k, hi, an) local(iv)
 (
   iv = !an && (hi ? a > 1 : a < 1);
@@ -389,18 +390,17 @@ function calc_coeffs(dst, ty, f, gdb, q, sl) local(amp, w, n, qr, hp, an, a)
   n = 1;
   ty == 0 ? ana_stage(dst, 2, w, 1 / (q * amp), 1, (amp * amp - 1) / (q * amp), 0, an) :
   // shelf con otra pendiente: Butterworth de orden N (N = pendiente / 6), la ganancia repartida entre las etapas y el Q en
-  // la ultima, como en los cortes. Con 12 dB/oct es el shelf de siempre (las dos lineas que siguen).
-  (ty == 1 || ty == 2) && sl != 1 ? (
+  // la ultima, como en los cortes. Con 12 dB/oct es el shelf RBJ de siempre.
+  ty == 1 || ty == 2 ? (
     hp = ty == 2; qr = q / 0.70710678;
-    a = 10 ^ (gdb / (20 * (sl == 0 ? 1 : sl == 2 ? 3 : sl == 3 ? 4 : sl == 4 ? 6 : 8)));
+    a = 10 ^ (gdb / (20 * (sl == 0 ? 1 : sl == 1 ? 2 : sl == 2 ? 3 : sl == 3 ? 4 : sl == 4 ? 6 : 8)));
     sl == 0 ? ( shelf_st(dst, 1, w, a, 0, hp, an); ) :
+    sl == 1 ? ( shelf_st(dst, 2, w, a, 1 / q, hp, an); ) :
     sl == 2 ? ( n = 2; shelf_st(dst, 1, w, a, 0, hp, an); shelf_st(dst + 8, 2, w, a, 1 / qr, hp, an); ) :
     sl == 3 ? ( n = 2; shelf_st(dst, 2, w, a, 1 / 0.54119610, hp, an); shelf_st(dst + 8, 2, w, a, 1 / (1.30656296 * qr), hp, an); ) :
     sl == 4 ? ( n = 3; shelf_st(dst, 2, w, a, 1 / 0.51763809, hp, an); shelf_st(dst + 8, 2, w, a, 1 / 0.70710678, hp, an); shelf_st(dst + 16, 2, w, a, 1 / (1.93185165 * qr), hp, an); ) :
               ( n = 4; shelf_st(dst, 2, w, a, 1 / 0.50979558, hp, an); shelf_st(dst + 8, 2, w, a, 1 / 0.60134489, hp, an); shelf_st(dst + 16, 2, w, a, 1 / 0.89997622, hp, an); shelf_st(dst + 24, 2, w, a, 1 / (2.56291545 * qr), hp, an); );
   ) :
-  ty == 1 ? ana_stage(dst, 2, w / sqrt(amp), 1 / q, 1, (amp - 1) / q, amp * amp - 1, an) :
-  ty == 2 ? ana_stage(dst, 2, w * sqrt(amp), 1 / q, amp * amp, (1 - amp) * amp / q, 1 - amp * amp, an) :
   ty == 5 ? ana_stage(dst, 2, w, 1 / q, 1, -1 / q, 0, an) :
   ty == 6 ? ana_stage(dst, 2, w, 1 / q, 0, 1 / q, 0, an) :
   (
@@ -485,9 +485,10 @@ function inv_stage_ui(p) local(m, c0, c1, r, kk)
     set_stage_ui(p, 2, p[1] * r, kk, 1 / m, p[2] * r / c0 - kk / m, 1 / c0 - 1 / m);
   ) : set_stage_ui(p, 1, p[1] * c0 / m, 0, 1 / m, 0, 1 / c0 - 1 / m);
 );
-// una etapa de shelf de orden alto: ceros/polos separados por a (ganancia a^2 si ord = 2, a si ord = 1), centrados en w.
+// una etapa de shelf: ceros/polos separados por a (ganancia a^2 si ord = 2, a si ord = 1), centrados en w.
 // Con los polos arriba de los ceros (agudo que sube, grave que baja) el ajuste matched puede no tener solucion cerca de
-// Nyquist y abre un hueco: ahi se disena la etapa contraria, que si la tiene, y se invierte.
+// Nyquist y abre un hueco: ahi se disena la etapa contraria, que si la tiene, y se invierte
+// (hasta la 1.3.0 el shelf de siempre tenia ese hueco: agudo +12 dB en 12 kHz perdia 5 dB en 7.3 kHz).
 function shelf_st_ui(p, ord, w, a, k, hi, an) local(iv)
 (
   iv = !an && (hi ? a > 1 : a < 1);
@@ -510,18 +511,17 @@ function calc_coeffs_ui(dst, ty, f, gdb, q, sl) local(amp, w, n, qr, hp, an, a)
   n = 1;
   ty == 0 ? ana_stage_ui(dst, 2, w, 1 / (q * amp), 1, (amp * amp - 1) / (q * amp), 0, an) :
   // shelf con otra pendiente: Butterworth de orden N (N = pendiente / 6), la ganancia repartida entre las etapas y el Q en
-  // la ultima, como en los cortes. Con 12 dB/oct es el shelf de siempre (las dos lineas que siguen).
-  (ty == 1 || ty == 2) && sl != 1 ? (
+  // la ultima, como en los cortes. Con 12 dB/oct es el shelf RBJ de siempre.
+  ty == 1 || ty == 2 ? (
     hp = ty == 2; qr = q / 0.70710678;
-    a = 10 ^ (gdb / (20 * (sl == 0 ? 1 : sl == 2 ? 3 : sl == 3 ? 4 : sl == 4 ? 6 : 8)));
+    a = 10 ^ (gdb / (20 * (sl == 0 ? 1 : sl == 1 ? 2 : sl == 2 ? 3 : sl == 3 ? 4 : sl == 4 ? 6 : 8)));
     sl == 0 ? ( shelf_st_ui(dst, 1, w, a, 0, hp, an); ) :
+    sl == 1 ? ( shelf_st_ui(dst, 2, w, a, 1 / q, hp, an); ) :
     sl == 2 ? ( n = 2; shelf_st_ui(dst, 1, w, a, 0, hp, an); shelf_st_ui(dst + 8, 2, w, a, 1 / qr, hp, an); ) :
     sl == 3 ? ( n = 2; shelf_st_ui(dst, 2, w, a, 1 / 0.54119610, hp, an); shelf_st_ui(dst + 8, 2, w, a, 1 / (1.30656296 * qr), hp, an); ) :
     sl == 4 ? ( n = 3; shelf_st_ui(dst, 2, w, a, 1 / 0.51763809, hp, an); shelf_st_ui(dst + 8, 2, w, a, 1 / 0.70710678, hp, an); shelf_st_ui(dst + 16, 2, w, a, 1 / (1.93185165 * qr), hp, an); ) :
               ( n = 4; shelf_st_ui(dst, 2, w, a, 1 / 0.50979558, hp, an); shelf_st_ui(dst + 8, 2, w, a, 1 / 0.60134489, hp, an); shelf_st_ui(dst + 16, 2, w, a, 1 / 0.89997622, hp, an); shelf_st_ui(dst + 24, 2, w, a, 1 / (2.56291545 * qr), hp, an); );
   ) :
-  ty == 1 ? ana_stage_ui(dst, 2, w / sqrt(amp), 1 / q, 1, (amp - 1) / q, amp * amp - 1, an) :
-  ty == 2 ? ana_stage_ui(dst, 2, w * sqrt(amp), 1 / q, amp * amp, (1 - amp) * amp / q, 1 - amp * amp, an) :
   ty == 5 ? ana_stage_ui(dst, 2, w, 1 / q, 1, -1 / q, 0, an) :
   ty == 6 ? ana_stage_ui(dst, 2, w, 1 / q, 0, 1 / q, 0, an) :
   (

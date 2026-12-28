@@ -40,14 +40,18 @@ local function run()
   for _, sl in ipairs({0, 2, 3, 4, 5}) do start(NEW, "impulse.wav"); band(1, 1, 200, 12, 0.707, sl); band(2, 2, 5000, -9, 0.707, sl); render("s" .. sl) end
   start(NEW, "impulse.wav"); band(1, 2, 12000, 12, 0.707, 3); render("hs12k_24")
   set(MODE, 2); render("nat_hs12k_24"); set(MODE, 1); render("lin_hs12k_24")
+  -- pendiente de siempre: el hueco de la 1.3.0 (agudo que sube mucho) y ajustes normales contra la 1.3.0
+  start(NEW, "impulse.wav"); band(1, 2, 12000, 12, 0.707); render("hs12k_12")
+  start(NEW, "impulse.wav"); band(1, 1, 8000, -24, 0.707); render("ls8k_12")
+  for n, f in pairs({nor_old = OLD, nor_new = NEW}) do start(f, "impulse.wav"); band(1, 2, 10000, 3, 0.707); band(2, 1, 200, -6, 0.707); band(3, 2, 5000, 4, 0.707); render(n) end
   start(NEW, "impulse.wav"); band(1, 1, 200, -8, 2, 5); render("q2_48")
   -- dinamica con 48 dB/oct: seno de 5 kHz a -10 dBFS sobre un shelf agudo en 1 kHz
   start(NEW, "sine5k.wav"); band(1, 2, 1000, 0, 0.707, 5); set(B(1, 7), -6); set(B(1, 8), -30); set(B(1, 9), 1); render("dyn_48")
   -- rampa de ganancia por 0 dB (cambia de diseno directo a invertido) sin clics
   start(NEW, "sine1k.wav"); band(1, 2, 1000, 0, 0.707, 5); ramp(B(1, 3), -12, 12); render("rampa_48")
   -- proyecto de la 1.3.0: shelfs con "Pendiente" en 24 (por defecto) y en 48, una dinamica, y un corte
-  start(OLD, "impulse.wav"); band(1, 1, 200, 5, 0.707); band(2, 2, 12000, 12, 1.2); set(B(2, 5), 5); band(3, 3, 60, 0, 0.707); set(B(3, 5), 4)
-  band(4, 2, 3000, 2, 0.707); set(B(4, 7), -6); set(B(4, 8), -50); render("old_min"); set(MODE, 2); render("old_nat"); set(MODE, 0)
+  start(OLD, "impulse.wav"); band(1, 1, 200, 5, 0.707); band(2, 2, 12000, -12, 1.2); set(B(2, 5), 5); band(3, 3, 60, 0, 0.707); set(B(3, 5), 4)
+  band(4, 2, 3000, -2, 0.707); set(B(4, 7), -6); set(B(4, 8), -50); render("old_min"); set(MODE, 2); render("old_nat"); set(MODE, 0)
   reopen("eq13%.jsfx", "nube_eq.jsfx"); log("fx", select(2, reaper.TrackFX_GetFXName(tr, 0, ""))); log("pend", reaper.TrackFX_GetParam(tr, 0, SHP + 1), reaper.TrackFX_GetParam(tr, 0, SHP + 2))
   render("new_min"); set(MODE, 2); render("new_nat"); set(MODE, 0)
   set(SHP + 1, 5); reopen(); log("guardada", reaper.TrackFX_GetParam(tr, 0, SHP + 1))

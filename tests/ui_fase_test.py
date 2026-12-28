@@ -101,11 +101,11 @@ class UI:
             print(f"ABORTADO: en ({X},{Y}) hay una ventana de otro proceso (pid {o}), no de la instancia de prueba")
             cleanup(); sys.exit(2)
         return f"{X},{Y}"
-    def click(self, x, y, dbl=False): subprocess.run(["cliclick", "-w", "60", ("dc:" if dbl else "c:") + self.safe(x, y)], check=True); time.sleep(0.6)
-    def move(self, x, y): subprocess.run(["cliclick", "-w", "60", "m:" + self.safe(x, y)], check=True); time.sleep(0.6)
+    def click(self, x, y, dbl=False): subprocess.run(["cliclick", "-w", "60", ("dc:" if dbl else "c:") + self.safe(x, y), "w:150"], check=True); time.sleep(0.6)
+    def move(self, x, y): subprocess.run(["cliclick", "-w", "60", "m:" + self.safe(x, y), "w:150"], check=True); time.sleep(0.6)
     def drag(self, x0, y0, x1, y1):
         a, b = self.safe(x0, y0), self.safe(x1, y1)
-        subprocess.run(["cliclick", "-w", "80", "dd:" + a, "dm:" + b, "du:" + b], check=True); time.sleep(0.8)
+        subprocess.run(["cliclick", "-w", "80", "dd:" + a, "dm:" + b, "du:" + b, "w:150"], check=True); time.sleep(0.8)
     def shot(self, name):
         p = OUT / f"ui_{name}.png"
         subprocess.run(["screencapture", "-x", "-o", "-l", str(self.wid), str(p)], check=True)
@@ -138,8 +138,17 @@ def cleanup():
     except OSError: pass
 
 
+def wait_idle(sec=20):
+    """la prueba mueve el mouse de verdad: espera a que nadie use la Mac"""
+    while True:
+        o = subprocess.run("ioreg -c IOHIDSystem | awk '/HIDIdleTime/ {print int($NF/1000000000); exit}'", shell=True, capture_output=True, text=True).stdout
+        if int(o or 0) >= sec: return
+        time.sleep(3)
+
+
 def main():
     global proc
+    wait_idle()
     OUT.mkdir(exist_ok=True)
     for f in ("live.txt", "cmd.txt", "ui.txt"): (OUT / f).unlink(missing_ok=True)
     while True:
@@ -160,6 +169,7 @@ def main():
         time.sleep(0.25); st = live()
     if not win: print("ABORTADO: no apareció la ventana del FX"); cleanup(); sys.exit(4)
     ui = UI(proc.pid, *win)
+    subprocess.run(["osascript", "-e", f'tell application "System Events" to set frontmost of (first process whose unix id is {proc.pid}) to true'])
     time.sleep(2.5)   # que el kick suene un par de vueltas para el medidor
 
     # 1) vista Volumen por defecto: sin curva naranja; el medidor ve el pico que sube con el HPF
@@ -229,7 +239,7 @@ def main():
     menu_open = owner_at(X, Y) == ui.pid
     subprocess.run(["screencapture", "-x", "-R", f"{X - 40},{Y - 60},420,120", str(OUT / "ui_7_menu_fase.png")])
     # cerrar el menu eligiendo otra vez "Lineal" (Esc no llega al menu nativo; elegir lo mismo no cambia nada)
-    subprocess.run(["cliclick", "-w", "60", f"c:{X + 100},{Y}"], check=True); time.sleep(0.6)
+    subprocess.run(["cliclick", "-w", "60", f"c:{X + 100},{Y}", "w:150"], check=True); time.sleep(0.6)
     ok("Lineal: clic en el menu Fase lo abre", menu_open)
     ui.click(BTN["Retardo"], BTN_Y); ui.move(fx(1000), dy(-9))
     img = ui.shot("8_lineal_retardo")
@@ -249,6 +259,22 @@ def main():
     ui.click(BTN["Volumen"], BTN_Y); ui.move(fx(1000), dy(-9))
     img = ui.shot("9_volumen")
     ok("Volumen otra vez: sin curva de fase", count(img, box2x(GRAPH), ORANGE) < 30, count(img, box2x(GRAPH), ORANGE))
+
+    # 8) pendiente de los shelfs (1.4)
+    cmd("shelf"); time.sleep(0.6)
+    def band(n):
+        time.sleep(0.5); return next(([v.strip() for v in l.split(":", 1)[1].split("|")] for l in live().splitlines() if l.startswith(f"B{n}:")), None)
+    SLOPE = (582, PY + 47)
+    def pick(i): ui.click(*SLOPE); X, Y = ui.pt(SLOPE[0] + 40, SLOPE[1] + 14 + 24 * i); subprocess.run(["cliclick", "-w", "60", f"c:{X},{Y}", "w:150"], check=True); time.sleep(0.6)
+    ui.click(85, PY + 15); ui.shot("10_shelf12")
+    ok("Shelf: arranca en 12 dB/oct", band(1)[7] == "12 dB/oct", band(1))
+    old5 = band(1)[5]
+    pick(5); ui.shot("11_shelf48"); ok("Shelf: menu Pendiente -> 48 dB/oct", band(1)[7] == "48 dB/oct", band(1)[7])
+    ok("Shelf: la pendiente de los cortes no se toca", band(1)[5] == old5, band(1)[5])
+    q0 = band(1)[4]; ui.drag(214, PY + 118, 214, PY + 98); ok("Shelf: el Q se mueve", band(1)[4] != q0, f"{q0} -> {band(1)[4]}")
+    ui.click(778, PY + 47); ok("Shelf: Duplicar copia la pendiente", (band(2) or [""] * 8)[7] == "48 dB/oct", band(2))
+    ui.click(85, PY + 15); pick(0); ok("Shelf: menu Pendiente -> 6 dB/oct", band(1)[7] == "6 dB/oct", band(1)[7])
+    q0 = band(1)[4]; ui.drag(214, PY + 118, 214, PY + 98); ok("Shelf: en 6 dB/oct el Q no hace nada", band(1)[4] == q0, band(1)[4])
 
     cleanup()
     print("\nFALLAS:", fails, f"| capturas en {OUT}/ui_*.png")
