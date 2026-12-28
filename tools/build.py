@@ -2,7 +2,7 @@
 """Genera nube_eq.jsfx desde src/nube_eq.template.jsfx.
 
 JSFX no tiene arreglos de sliders, asi que este script escribe:
-  - las declaraciones de los 197 sliders (5 globales + 16 bandas x 12 parametros)
+  - las declaraciones de los sliders (6 globales + 16 bandas x 12 parametros + los de TAIL)
   - slider_set(i, v) y slider_aut(i): acceso por indice con un arbol de comparaciones,
     porque slider_automate() necesita la referencia literal sliderN.
 """
@@ -54,6 +54,10 @@ GLOBALS = [
 # nuevo al final no corre los indices de las bandas (no rompe automatizacion ni proyectos guardados)
 TAIL = [
     (P0 + NB * NP, "0<0,2,1{Minima (sin latencia),Lineal,Natural}>-Modo de fase"),
+] + [
+    # pendiente de los shelfs (1.4), aparte de la de los cortes: 12 dB/oct = el shelf de siempre
+    (P0 + NB * NP + 1 + b, "1<0,5,1{6 dB/oct,12 dB/oct,18 dB/oct,24 dB/oct,36 dB/oct,48 dB/oct}>-B%d Pendiente shelf" % (b + 1))
+    for b in range(NB)
 ]
 
 TYPES = "Campana,Shelf grave,Shelf agudo,Corte grave (HPF),Corte agudo (LPF),Notch,Pasa banda"
@@ -107,7 +111,7 @@ def dup_coeffs(src):
     a = src.index("//@@COEFFS_BEGIN"); b = src.index("//@@COEFFS_END")
     block = src[a:b]
     ui = block
-    for fn in ("ana_m2", "ana_stage", "set_stage", "cut1", "cut2", "calc_coeffs"):
+    for fn in ("ana_m2", "ana_stage", "set_stage", "cut1", "cut2", "inv_stage", "shelf_st", "calc_coeffs"):
         ui = re.sub(r"\b%s\(" % fn, fn + "_ui(", ui)
     return src[:b] + ui + src[b:]
 
